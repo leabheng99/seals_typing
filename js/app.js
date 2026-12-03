@@ -1,0 +1,935 @@
+/* ==========================================================
+   Khmer Typing Tutor — application logic
+   ========================================================== */
+(function () {
+  'use strict';
+
+  /* ---------------- Helpers ---------------- */
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  };
+
+  const settings = Object.assign(
+    { lang: 'km', builtin: false, sound: false, showKeyboard: true, showHands: true, repeat: false, duration: 180, student: '', lastLesson: 'b1' },
+    store.get('ktt_settings', {})
+  );
+  const saveSettings = () => store.set('ktt_settings', settings);
+  let history = store.get('ktt_history', []);
+  if (!Array.isArray(history)) history = [];
+  const saveHistory = () => store.set('ktt_history', history);
+
+  let lang = settings.lang === 'en' ? 'en' : 'km';
+  const t = key => (I18N[lang] && I18N[lang][key] != null ? I18N[lang][key] : (I18N.en[key] != null ? I18N.en[key] : key));
+  const KH_DIGITS = '០១២៣៤៥៦៧៨៩';
+  const num = n => (lang === 'km' ? String(n).replace(/[0-9]/g, d => KH_DIGITS[d]) : String(n));
+  function fmtTime(ms, ceil) {
+    const total = Math.max(0, ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000));
+    const m = Math.floor(total / 60), s = total % 60;
+    return num(String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'));
+  }
+  const levelOf = id => LEVELS.find(l => l.id === id) || LEVELS[0];
+  const lessonOf = id => LESSONS.find(l => l.id === id);
+  const studentKey = () => (settings.student || '').trim();
+  const studentLabel = s => (s ? s : t('guest'));
+  const starsHtml = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'fa-solid' : 'fa-regular'} fa-star"></i>`).join('');
+  function fingerName(id) {
+    const f = FINGERS[id];
+    if (!f) return '';
+    if (lang === 'km') return `${f.km} (${f.hand === 'L' ? t('leftHand') : t('rightHand')})`;
+    return `${f.hand === 'L' ? 'Left' : 'Right'} ${f.en}`;
+  }
+  function truncateClusters(text, n) {
+    const cl = segmentKhmer(text);
+    let out = '';
+    for (const c of cl) { if (out.length >= n) return out + '…'; out += text.slice(c.start, c.end); }
+    return out;
+  }
+
+  /* ---------------- State ---------------- */
+  const S = {
+    lesson: null, text: '', clusters: [], charCluster: [], pos: 0,
+    status: 'idle', // idle | running | paused | finished
+    correct: 0, incorrect: 0, clusterErr: new Set(), currentErr: false, lastWrong: null,
+    accMs: 0, resumeAt: 0, durationMs: 180000, samples: [], nextSample: 1, errSec: 0, missed: {}
+  };
+  const keyEls = {};
+  let currentView = 'practice';
+  let resultChart = null, progressChart = null;
+  const cap = $('#typeCapture');
+
+  /* ---------------- Sound ---------------- */
+  let actx = null;
+  function sound(type) {
+    if (!settings.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain(), now = actx.currentTime;
+      const ok = type === 'ok';
+      o.type = ok ? 'sine' : 'square';
+      o.frequency.value = ok ? 880 : 170;
+      g.gain.setValueAtTime(ok ? 0.035 : 0.05, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + (ok ? 0.06 : 0.16));
+      o.connect(g).connect(actx.destination);
+      o.start(now); o.stop(now + 0.18);
+    } catch (e) { /* audio unavailable */ }
+  }
+
+  /* ================================================================
+     Keyboard & hands rendering
+     ================================================================ */
+  function buildKeyboard() {
+    const kb = $('#keyboard');
+    kb.innerHTML = '';
+    KEY_ROWS.forEach(row => {
+      const r = document.createElement('div');
+      r.className = 'kb-row';
+      row.forEach(([code, w]) => {
+        const k = document.createElement('div');
+        k.className = 'key';
+        k.style.flex = `${w} ${w} 0`;
+        k.dataset.code = code;
+        const f = FINGER_OF[code];
+        if (f) k.style.setProperty('--fc', FINGERS[f].color);
+        const m = KH_KEYS[code];
+        if (m) {
+          k.innerHTML =
+            `<span class="k-shift">${m.s ? esc(dispChar(m.s)) : ''}</span>` +
+            `<span class="k-main">${esc(dispChar(m.n))}</span>` +
+            `<span class="k-latin">${esc(m.l.toUpperCase())}</span>` +
+            (m.g ? `<span class="k-alt">${esc(m.g)}</span>` : '');
+        } else {
+          const label = code === 'Space' ? `${t('space')} · Space` : SPECIAL_LABELS[code] || '';
+          k.innerHTML = `<span class="k-label">${esc(label)}</span>`;
+          if (!/Shift|Space|AltRight/.test(code)) k.classList.add('mod-plain');
+        }
+        if (code === 'KeyF' || code === 'KeyJ') k.classList.add('bump');
+        keyEls[code] = k;
+        r.appendChild(k);
+      });
+      kb.appendChild(r);
+    });
+  }
+
+  function buildHands() {
+    $('#handL').innerHTML = Hands.render('L');
+    $('#handR').innerHTML = Hands.render('R');
+  }
+
+  function renderLegend() {
+    const ids = ['LP', 'LR', 'LM', 'LI', 'RI', 'RM', 'RR', 'RP'];
+    $('#fingerLegend').innerHTML =
+      `<strong class="me-1">${t('fingerGuide')}:</strong>` +
+      ids.map(id => `<span style="--fc:${FINGERS[id].color}"><i></i>${esc(fingerName(id))}</span>`).join('') +
+      `<span style="--fc:${FINGERS.LT.color}"><i></i>${esc(t('thumbs'))}</span>`;
+  }
+
+  function flashKey(code, cls) {
+    const k = keyEls[code];
+    if (!k) return;
+    k.classList.add(cls);
+    setTimeout(() => k.classList.remove(cls), cls === 'pressed' ? 120 : 260);
+  }
+
+  /* ================================================================
+     Lesson text rendering
+     ================================================================ */
+  function makeClusterSpans(clusters) {
+    const frag = document.createDocumentFragment();
+    clusters.forEach(c => {
+      const ci = S.clusters.length;
+      const sp = document.createElement('span');
+      sp.textContent = S.text.slice(c.start, c.end);
+      c.el = sp;
+      S.clusters.push(c);
+      for (let k = c.start; k < c.end; k++) S.charCluster[k] = ci;
+      frag.appendChild(sp);
+    });
+    return frag;
+  }
+
+  function renderText() {
+    const box = $('#lessonText');
+    box.innerHTML = '';
+    S.clusters = [];
+    S.charCluster = [];
+    box.appendChild(makeClusterSpans(segmentKhmer(S.text)));
+    S.clusters.forEach((_, ci) => paintCluster(ci));
+    box.scrollTop = 0;
+  }
+
+  function appendRepeat() {
+    const add = ' ' + S.lesson.text;
+    const base = S.text.length;
+    S.text += add;
+    const startCi = S.clusters.length;
+    $('#lessonText').appendChild(makeClusterSpans(segmentKhmer(add, base)));
+    for (let ci = startCi; ci < S.clusters.length; ci++) paintCluster(ci);
+  }
+
+  function paintCluster(ci) {
+    const c = S.clusters[ci];
+    if (!c) return;
+    let cls = 'cl' + (c.space ? ' sp' : '');
+    if (c.end <= S.pos) cls += S.clusterErr.has(ci) ? ' done-err' : ' done';
+    else if (c.start <= S.pos) {
+      cls += ' current';
+      if (S.currentErr) cls += ' error';
+      else if (S.clusterErr.has(ci)) cls += ' had-err';
+    }
+    c.el.className = cls;
+  }
+
+  function scrollCurrent() {
+    const c = S.clusters[S.charCluster[S.pos]];
+    if (!c) return;
+    const box = $('#lessonText');
+    const top = c.el.offsetTop;
+    const lineH = c.el.offsetHeight || 40;
+    if (top < box.scrollTop || top + lineH > box.scrollTop + box.clientHeight) {
+      box.scrollTop = Math.max(0, top - lineH);
+    }
+  }
+
+  function updateInputDisplay() {
+    const line = $('#typedLine');
+    line.innerHTML = '';
+    if (S.pos === 0 && !S.lastWrong) {
+      if (document.activeElement === cap) {
+        const ph = document.createElement('span'); ph.className = 't-ph'; ph.textContent = t('startTyping');
+        line.appendChild(ph);
+      }
+    } else {
+      let s = Math.max(0, S.pos - 70);
+      const ci = S.charCluster[s];
+      if (ci != null) s = S.clusters[ci].start;
+      const ok = document.createElement('span'); ok.className = 't-ok'; ok.textContent = S.text.slice(s, S.pos);
+      line.appendChild(ok);
+      if (S.lastWrong) {
+        const bad = document.createElement('span'); bad.className = 't-bad';
+        bad.textContent = S.lastWrong === ' ' || S.lastWrong === '​' ? '␣' : dispChar(S.lastWrong);
+        line.appendChild(bad);
+      }
+    }
+    const caret = document.createElement('span'); caret.className = 'caret';
+    line.appendChild(caret);
+    line.scrollLeft = line.scrollWidth;
+  }
+
+  /* ================================================================
+     Guidance: next key, finger, hands
+     ================================================================ */
+  function clearGuide() {
+    $$('.key.target, .key.target-mod').forEach(k => k.classList.remove('target', 'target-mod'));
+    $$('.finger.active, .finger.mod').forEach(f => f.classList.remove('active', 'mod'));
+    $$('.tip.show').forEach(el => el.classList.remove('show', 'small-txt'));
+  }
+  function lightFinger(id, isMod, label) {
+    const f = $(`.finger[data-finger="${id}"]`);
+    if (f) f.classList.add(isMod ? 'mod' : 'active');
+    const tip = $(`.tip[data-tip="${id}"]`);
+    if (tip) {
+      tip.querySelector('text').textContent = label;
+      tip.classList.add('show');
+      tip.classList.toggle('small-txt', label.length > 2);
+    }
+  }
+
+  function updateGuide() {
+    clearGuide();
+    const panel = $('#guidePanel');
+    if (!S.text || S.pos >= S.text.length || S.status === 'finished') {
+      panel.innerHTML = `<div class="gp-done"><i class="fa-solid fa-trophy"></i></div><div class="fw-bold">${esc(t('done'))}</div>`;
+      return;
+    }
+    const e = findKey(S.text, S.pos);
+    const ci = S.charCluster[S.pos];
+    const c = S.clusters[ci];
+    const curEnd = S.pos + (e ? e.str.length : 1);
+    let chips = '';
+    for (let k = c.start; k < c.end; k++) {
+      const st = k < S.pos ? 'done' : k < curEnd ? 'cur' : '';
+      chips += `<span class="gp-chip ${st}">${esc(S.text[k] === ' ' ? '␣' : dispChar(S.text[k]))}</span>`;
+    }
+    let html = `<div class="gp-title">${esc(t('nextKey'))}</div><div class="gp-chips">${chips}</div>`;
+
+    if (!e) {
+      panel.innerHTML = html + `<div class="small text-muted">${esc(t('notOnLayout'))}</div>`;
+      return;
+    }
+    const fid = FINGER_OF[e.code];
+    const fc = FINGERS[fid].color;
+    keyEls[e.code] && keyEls[e.code].classList.add('target');
+    const mainLabel = e.code === 'Space' ? '␣' : dispChar(e.str);
+    lightFinger(fid, false, mainLabel);
+
+    let modCode = null, modName = '';
+    if (e.mod === 's') { modCode = FINGERS[fid].hand === 'L' ? 'ShiftRight' : 'ShiftLeft'; modName = 'Shift'; }
+    else if (e.mod === 'g') { modCode = 'AltRight'; modName = 'AltGr'; }
+
+    const latin = e.code === 'Space' ? 'Space' : (KH_KEYS[e.code] ? KH_KEYS[e.code].l.toUpperCase() : '');
+    let keysHtml = '';
+    let modLine = '';
+    if (modCode) {
+      const mfid = FINGER_OF[modCode];
+      keyEls[modCode] && keyEls[modCode].classList.add('target-mod');
+      if (mfid !== fid) lightFinger(mfid, true, modName === 'Shift' ? '⇧' : 'Alt');
+      keysHtml += `<span class="kcap mod" style="--fc:${FINGERS[mfid].color}">${modName}</span><span>+</span>`;
+      modLine = `<span class="sub"><span class="dot" style="--fc:${FINGERS[mfid].color}"></span>${esc(t(modName === 'Shift' ? 'holdShift' : 'holdAltGr'))} ${esc(fingerName(mfid))}</span>`;
+    }
+    keysHtml += `<span class="kcap" style="--fc:${fc}"><b>${esc(e.code === 'Space' ? '␣' : dispChar(e.str))}</b><small>${esc(latin)}</small></span>`;
+
+    html += `<div class="gp-keys">${keysHtml}</div>
+      <div class="gp-finger"><span><span class="dot" style="--fc:${fc}"></span>${esc(t('press'))} <b>${esc(fingerName(fid))}</b></span>${modLine}</div>`;
+    panel.innerHTML = html;
+  }
+
+  /* ================================================================
+     Stats & timer
+     ================================================================ */
+  const elapsedMs = () => Math.min(S.durationMs, S.accMs + (S.status === 'running' ? performance.now() - S.resumeAt : 0));
+  function metrics() {
+    const ms = elapsedMs();
+    // While typing, wait 1s before showing speed to avoid wild spikes.
+    const cpm = ms > 0 && (ms >= 1000 || S.status === 'finished') ? S.correct / (ms / 60000) : 0;
+    const tot = S.correct + S.incorrect;
+    return { ms, cpm, wpm: cpm / 5, acc: tot ? (S.correct / tot) * 100 : 100, tot };
+  }
+  function updateStats() {
+    const m = metrics();
+    $('#stWpm').textContent = num(Math.round(m.wpm));
+    $('#stCpm').textContent = num(Math.round(m.cpm));
+    const acc = Math.round(m.acc);
+    $('#stAcc').textContent = num(acc);
+    const accBar = $('#stAccBar');
+    accBar.style.width = acc + '%';
+    accBar.style.background = acc >= 90 ? '#16a34a' : acc >= 75 ? '#f59e0b' : '#dc2626';
+    $('#stCorrect').textContent = num(S.correct);
+    $('#stIncorrect').textContent = num(S.incorrect);
+    $('#stTotal').textContent = num(m.tot);
+    $('#stTotalSub').textContent = `${t('ofLesson')} ${num(S.lesson ? S.lesson.text.length : 0)} ${t('chars')}`;
+    const pct = S.text.length ? Math.floor((S.pos / S.text.length) * 100) : 0;
+    $('#lessonProgress').style.width = pct + '%';
+    $('#lessonProgressTxt').textContent = num(pct) + '%';
+  }
+  function updateTimer() {
+    const rem = Math.max(0, S.durationMs - elapsedMs());
+    $('#stTime').textContent = fmtTime(rem, true);
+    $('#stTimeBar').style.width = (S.durationMs ? (rem / S.durationMs) * 100 : 0) + '%';
+    $('#timerCard').classList.toggle('warn', S.status === 'running' && rem <= 10000);
+  }
+  function pushSample(sec) {
+    const cpm = sec > 0 ? S.correct / (sec / 60) : 0;
+    S.samples.push({ t: sec, wpm: +(cpm / 5).toFixed(1), cpm: Math.round(cpm), errors: S.errSec });
+    S.errSec = 0;
+  }
+
+  // Timer is driven by the high-resolution clock, not by counting intervals,
+  // so it stays accurate even if the browser throttles the interval.
+  setInterval(() => {
+    if (S.status !== 'running') return;
+    const el = S.accMs + (performance.now() - S.resumeAt);
+    while (S.nextSample * 1000 <= el && S.nextSample * 1000 <= S.durationMs) { pushSample(S.nextSample); S.nextSample++; }
+    if (el >= S.durationMs) { finish('timeup'); return; }
+    updateTimer();
+    updateStats();
+  }, 100);
+
+  /* ================================================================
+     Test lifecycle
+     ================================================================ */
+  function resetTest() {
+    S.text = S.lesson.text;
+    S.pos = 0; S.status = 'idle';
+    S.correct = 0; S.incorrect = 0; S.clusterErr = new Set(); S.currentErr = false; S.lastWrong = null;
+    S.accMs = 0; S.resumeAt = 0; S.samples = []; S.nextSample = 1; S.errSec = 0; S.missed = {};
+    S.durationMs = Math.round(settings.duration * 1000);
+    renderText();
+    updateInputDisplay(); updateGuide(); updateStats(); updateTimer(); updateButtons();
+    $('#latinWarn').classList.add('d-none');
+    $('#typeHint').classList.toggle('d-none', document.activeElement === cap);
+  }
+  function startTest() {
+    if (S.status !== 'idle') return;
+    S.status = 'running';
+    S.resumeAt = performance.now();
+    updateButtons();
+    focusInput();
+  }
+  function pauseTest() {
+    if (S.status !== 'running') return;
+    S.accMs += performance.now() - S.resumeAt;
+    S.status = 'paused';
+    updateButtons(); updateTimer();
+  }
+  function resumeTest() {
+    if (S.status !== 'paused') return;
+    S.status = 'running';
+    S.resumeAt = performance.now();
+    updateButtons();
+    focusInput();
+  }
+  function togglePause() {
+    if (S.status === 'running') pauseTest();
+    else if (S.status === 'paused') resumeTest();
+  }
+  function updateButtons() {
+    const st = S.status;
+    $('#btnStart').classList.toggle('d-none', st !== 'idle');
+    $('#btnPause').classList.toggle('d-none', st !== 'running');
+    $('#btnResume').classList.toggle('d-none', st !== 'paused');
+    $('#btnRestart').disabled = st === 'idle';
+    const lock = st === 'running' || st === 'paused';
+    $$('#durationGroup button').forEach(b => (b.disabled = lock));
+    $('#customMin').disabled = lock; $('#customApply').disabled = lock;
+    $('#pauseOverlay').classList.toggle('d-none', st !== 'paused');
+  }
+  function focusInput() { try { cap.focus({ preventScroll: true }); } catch (e) { cap.focus(); } }
+
+  /* ---------------- Core: process one typed character ---------------- */
+  const isSpaceChar = ch => ch === ' ' || ch === '​' || ch === ' ';
+  let latinTimer = null;
+  function warnLatin() {
+    const w = $('#latinWarn');
+    w.classList.remove('d-none');
+    clearTimeout(latinTimer);
+    latinTimer = setTimeout(() => w.classList.add('d-none'), 7000);
+  }
+
+  function handleChar(ch) {
+    if (S.status === 'finished' || S.status === 'paused') return;
+    if (ch === '\n' || ch === '\r' || ch === '\t') return;
+    const target = S.text[S.pos];
+    if (target === undefined) return;
+
+    // Latin letters/digits while the lesson expects Khmer: the OS keyboard is not Khmer.
+    if (/[A-Za-z0-9]/.test(ch) && /[ក-៿᧠-᧿]/.test(target)) { warnLatin(); return; }
+    if (S.status === 'idle') startTest();
+
+    const ok = ch === target || (target === ' ' && isSpaceChar(ch));
+    const oldCi = S.charCluster[S.pos];
+    if (ok) {
+      S.correct++; S.pos++; S.currentErr = false; S.lastWrong = null;
+      sound('ok');
+    } else {
+      S.incorrect++; S.errSec++;
+      S.clusterErr.add(oldCi); S.currentErr = true; S.lastWrong = ch;
+      S.missed[target] = (S.missed[target] || 0) + 1;
+      sound('err');
+      const area = $('#typeArea');
+      area.classList.remove('shake'); void area.offsetWidth; area.classList.add('shake');
+    }
+
+    if (S.pos >= S.text.length && settings.repeat && S.status === 'running') appendRepeat();
+
+    paintCluster(oldCi);
+    const newCi = S.charCluster[S.pos];
+    if (newCi !== oldCi) paintCluster(newCi);
+    if (!ok) { // re-trigger shake on the same cluster
+      const el = S.clusters[oldCi].el;
+      el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    }
+    updateInputDisplay(); updateGuide(); updateStats(); scrollCurrent();
+    if (S.pos >= S.text.length) finish('complete');
+  }
+
+  function calcStars(acc, correct) {
+    if (correct < 5) return 0;
+    return acc >= 97 ? 3 : acc >= 90 ? 2 : acc >= 75 ? 1 : 0;
+  }
+
+  function finish(reason) {
+    if (S.status === 'finished' || S.status === 'idle') return;
+    if (S.status === 'running') S.accMs += performance.now() - S.resumeAt;
+    S.accMs = Math.min(S.accMs, S.durationMs);
+    S.status = 'finished';
+    const secs = S.accMs / 1000;
+    const last = S.samples.length ? S.samples[S.samples.length - 1].t : 0;
+    if (secs - last >= 0.2 || !S.samples.length) pushSample(Math.max(0.1, Math.round(secs * 10) / 10));
+
+    const m = metrics();
+    const rec = {
+      id: Date.now(), date: new Date().toISOString(), student: studentKey(),
+      lessonId: S.lesson.id, level: S.lesson.level,
+      duration: Math.round(S.durationMs / 1000), time: Math.round(secs),
+      wpm: +m.wpm.toFixed(1), cpm: Math.round(m.cpm), acc: +m.acc.toFixed(1),
+      correct: S.correct, incorrect: S.incorrect, total: S.text.length,
+      progress: Math.round((S.pos / S.text.length) * 100), completed: S.pos >= S.text.length,
+      reason, stars: calcStars(m.acc, S.correct)
+    };
+    if (S.correct > 0) { history.push(rec); saveHistory(); }
+
+    clearGuide();
+    updateButtons(); updateTimer(); updateStats(); updateGuide();
+    renderLessonList();
+    showResults(rec);
+  }
+
+  /* ================================================================
+     Results modal
+     ================================================================ */
+  const resultModal = new bootstrap.Modal($('#resultModal'));
+
+  function showResults(rec) {
+    const hero = $('#resultHero');
+    const timeup = rec.reason === 'timeup';
+    hero.className = 'result-hero' + (timeup ? ' timeup' : '');
+    hero.innerHTML = `
+      <div class="hero-badge"><img src="assets/logo.png" alt="SEALS" class="hero-logo">
+        <span class="hero-icon"><i class="fa-solid ${timeup ? 'fa-hourglass-end' : 'fa-trophy'}"></i></span></div>
+      <div class="hero-school">${esc(t('schoolName'))}</div>
+      <h3>${esc(t(timeup ? 'timeUp' : 'lessonComplete'))}</h3>
+      <div class="hero-lesson">${esc(S.lesson.title[lang])} · ${esc(studentLabel(rec.student))}</div>
+      <div class="hero-stars">${starsHtml(rec.stars)}</div>
+      <p>${esc(t('msg' + rec.stars))}</p>`;
+
+    const stat = (label, value, unit, icon, color) => `
+      <div class="col-6 col-md-4"><div class="r-stat">
+        <div class="r-label"><i class="fa-solid ${icon} me-1" style="color:${color}"></i>${esc(label)}</div>
+        <div class="r-value">${value}${unit ? `<small>${esc(unit)}</small>` : ''}</div>
+      </div></div>`;
+    $('#resultStats').innerHTML =
+      stat(t('speed'), num(Math.round(rec.wpm)), `${t('wpm')} · ${num(rec.cpm)} ${t('cpm')}`, 'fa-gauge-high', '#1565c0') +
+      stat(t('accuracy'), num(Math.round(rec.acc)), '%', 'fa-bullseye', '#0ea5e9') +
+      stat(t('correct'), num(rec.correct), '', 'fa-circle-check', '#16a34a') +
+      stat(t('mistakes'), num(rec.incorrect), '', 'fa-circle-xmark', '#dc2626') +
+      stat(t('completionTime'), fmtTime(rec.time * 1000, false), '', 'fa-stopwatch', '#8b5cf6') +
+      stat(t('progressPct'), num(rec.progress), '%', 'fa-flag-checkered', '#f59e0b');
+
+    // Most-missed characters
+    const missed = Object.entries(S.missed).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    $('#missedList').innerHTML = missed.length
+      ? missed.map(([ch, n]) => {
+          const e = findKey(ch, 0);
+          let key = '';
+          if (e) key = (e.mod === 's' ? 'Shift + ' : e.mod === 'g' ? 'AltGr + ' : '') + (e.code === 'Space' ? 'Space' : KH_KEYS[e.code].l.toUpperCase());
+          return `<div class="missed-row"><span class="m-char">${esc(ch === ' ' ? '␣' : dispChar(ch))}</span>
+            <span class="m-key">${esc(key)}</span><span class="m-count">×${num(n)}</span></div>`;
+        }).join('')
+      : `<div class="text-success fw-semibold py-3"><i class="fa-solid fa-face-smile me-1"></i>${esc(t('noMistakes'))}</div>`;
+
+    resultModal.show();
+    // Draw chart after the modal is visible so the canvas has a size.
+    $('#resultModal').addEventListener('shown.bs.modal', drawResultChart, { once: true });
+  }
+
+  function drawResultChart() {
+    if (resultChart) resultChart.destroy();
+    const labels = S.samples.map(s => num(Math.round(s.t)));
+    resultChart = new Chart($('#resultChart'), {
+      data: {
+        labels,
+        datasets: [
+          { type: 'line', label: t('wpm'), data: S.samples.map(s => s.wpm), borderColor: '#1565c0', backgroundColor: 'rgba(21,101,192,.15)', fill: true, tension: .35, pointRadius: 2, yAxisID: 'y' },
+          { type: 'bar', label: t('errors'), data: S.samples.map(s => s.errors), backgroundColor: 'rgba(220,38,38,.55)', borderRadius: 4, yAxisID: 'y1' }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'bottom' } },
+        scales: {
+          x: { title: { display: true, text: t('seconds') }, grid: { display: false } },
+          y: { beginAtZero: true, title: { display: true, text: t('wpm') } },
+          y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: t('errors') } }
+        }
+      }
+    });
+  }
+
+  /* ================================================================
+     Sidebar lesson list & header
+     ================================================================ */
+  function bestFor(lessonId) {
+    const st = studentKey();
+    let best = null;
+    for (const h of history) {
+      if (h.lessonId !== lessonId || h.student !== st) continue;
+      if (!best || h.stars > best.stars || (h.stars === best.stars && h.wpm > best.wpm)) best = h;
+    }
+    return best;
+  }
+
+  function renderWelcome() {
+    const passed = LESSONS.filter(l => { const b = bestFor(l.id); return b && b.stars > 0; }).length;
+    $('#welcomeName').textContent = studentLabel(studentKey());
+    $('#welcomeBar').style.width = (passed / LESSONS.length) * 100 + '%';
+    $('#welcomeSub').textContent = `${num(passed)}/${num(LESSONS.length)} ${t('passedOf')}`;
+  }
+
+  function renderLessonList() {
+    renderWelcome();
+    const list = $('#lessonList');
+    list.innerHTML = '';
+    LEVELS.forEach(lv => {
+      const lessons = LESSONS.filter(l => l.level === lv.id);
+      const done = lessons.filter(l => { const b = bestFor(l.id); return b && b.stars > 0; }).length;
+      const sec = document.createElement('div');
+      sec.className = 'level-group';
+      sec.style.setProperty('--lc', lv.color);
+      sec.innerHTML = `
+        <div class="level-head">
+          <span class="level-icon"><i class="fa-solid ${lv.icon}"></i></span>
+          <div class="flex-grow-1"><div class="level-name">${esc(lv[lang])}</div>
+            <div class="level-meter"><div style="width:${(done / lessons.length) * 100}%"></div></div></div>
+          <span class="level-count">${num(done)}/${num(lessons.length)}</span>
+        </div>`;
+      const items = document.createElement('div');
+      items.className = 'lesson-items';
+      lessons.forEach((l, i) => {
+        const b = bestFor(l.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lesson-item' + (S.lesson && S.lesson.id === l.id ? ' active' : '');
+        btn.innerHTML = `
+          <span class="li-num">${num(i + 1)}</span>
+          <span class="li-body"><span class="li-title">${esc(l.title[lang])}</span>
+            <span class="li-preview" lang="km">${esc(truncateClusters(l.text, 26))}</span></span>
+          <span class="li-stars" title="${b ? esc(`${Math.round(b.wpm)} WPM · ${Math.round(b.acc)}%`) : ''}">${starsHtml(b ? b.stars : 0)}</span>`;
+        btn.addEventListener('click', () => { loadLesson(l.id); closeSidebar(); });
+        items.appendChild(btn);
+      });
+      sec.appendChild(items);
+      list.appendChild(sec);
+    });
+  }
+
+  function closeSidebar() {
+    const el = $('#lessonSidebar');
+    const oc = bootstrap.Offcanvas.getInstance(el);
+    if (oc) oc.hide();
+  }
+
+  function renderLessonHeader() {
+    if (!S.lesson) return;
+    const lv = levelOf(S.lesson.level);
+    const badge = $('#lessonLevelBadge');
+    badge.style.setProperty('--lc', lv.color);
+    badge.innerHTML = `<i class="fa-solid ${lv.icon}"></i>${esc(lv[lang])}`;
+    $('#lessonTitle').textContent = S.lesson.title[lang];
+    $('#lessonDesc').textContent = S.lesson.desc[lang];
+  }
+
+  function loadLesson(id) {
+    S.lesson = lessonOf(id) || LESSONS[0];
+    settings.lastLesson = S.lesson.id;
+    saveSettings();
+    resetTest();
+    renderLessonHeader();
+    renderLessonList();
+    if (currentView !== 'practice') switchView('practice');
+  }
+
+  /* ================================================================
+     Timer settings
+     ================================================================ */
+  const PRESETS = [1, 3, 5, 10, 15];
+  function renderDurationButtons() {
+    const g = $('#durationGroup');
+    const curMin = settings.duration / 60;
+    const isPreset = PRESETS.includes(curMin);
+    g.innerHTML =
+      PRESETS.map(m => `<button type="button" data-min="${m}" class="${isPreset && curMin === m ? 'active' : ''}">${num(m)} ${esc(t('minute'))}</button>`).join('') +
+      `<button type="button" data-min="custom" class="${!isPreset ? 'active' : ''}"><i class="fa-solid fa-sliders me-1"></i>${esc(isPreset ? t('custom') : `${num(+curMin.toFixed(2))} ${t('minute')}`)}</button>`;
+    $$('button', g).forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.min === 'custom') {
+        $('#customWrap').classList.toggle('d-none');
+        $('#customMin').value = +curMin.toFixed(2);
+        $('#customMin').focus();
+        return;
+      }
+      $('#customWrap').classList.add('d-none');
+      setDuration(+b.dataset.min * 60);
+    }));
+    updateButtons();
+  }
+  function setDuration(sec) {
+    settings.duration = Math.round(sec);
+    saveSettings();
+    renderDurationButtons();
+    if (S.status === 'idle' || S.status === 'finished') resetTest();
+  }
+  function applyCustom() {
+    const v = parseFloat($('#customMin').value);
+    if (!isFinite(v) || v <= 0) return;
+    const mins = Math.min(120, Math.max(0.25, v));
+    $('#customWrap').classList.add('d-none');
+    setDuration(mins * 60);
+  }
+
+  /* ================================================================
+     Progress view
+     ================================================================ */
+  function renderProgress() {
+    const sel = $('#filterStudent');
+    const prev = sel.value || (history.some(h => h.student === studentKey()) ? 'u:' + studentKey() : '__all');
+    const names = [...new Set(history.map(h => h.student))].sort((a, b) => a.localeCompare(b));
+    sel.innerHTML = `<option value="__all">${esc(t('allStudents'))}</option>` +
+      names.map(n => `<option value="u:${esc(n)}">${esc(studentLabel(n))}</option>`).join('');
+    sel.value = [...sel.options].some(o => o.value === prev) ? prev : '__all';
+    const f = sel.value;
+    const rows = history.filter(h => f === '__all' || 'u:' + h.student === f);
+
+    // Summary cards
+    const best = rows.reduce((m, h) => Math.max(m, h.wpm), 0);
+    const avgAcc = rows.length ? rows.reduce((s, h) => s + h.acc, 0) / rows.length : 0;
+    const totalSec = rows.reduce((s, h) => s + h.time, 0);
+    const passed = new Set(rows.filter(h => h.stars > 0).map(h => h.lessonId));
+    const card = (label, value, icon, color) => `
+      <div class="col-6 col-xl"><div class="p-card" style="--sc:${color}">
+        <div class="p-icon"><i class="fa-solid ${icon}"></i></div>
+        <div><div class="p-label">${esc(label)}</div><div class="p-value">${value}</div></div>
+      </div></div>`;
+    const hrs = Math.floor(totalSec / 3600), mins = Math.floor((totalSec % 3600) / 60);
+    $('#progressCards').innerHTML =
+      card(t('sessions'), num(rows.length), 'fa-list-check', '#1565c0') +
+      card(t('bestSpeed'), `${num(Math.round(best))} <small class="fs-6 text-muted">${esc(t('wpm'))}</small>`, 'fa-gauge-high', '#0ea5e9') +
+      card(t('avgAccuracy'), `${num(Math.round(avgAcc))}%`, 'fa-bullseye', '#16a34a') +
+      card(t('totalTime'), hrs ? `${num(hrs)}h ${num(mins)}m` : `${num(mins)}m ${num(totalSec % 60)}s`, 'fa-clock', '#f59e0b') +
+      card(t('lessonsDone'), `${num(passed.size)}/${num(LESSONS.length)}`, 'fa-award', '#8b5cf6');
+
+    // Level progress
+    $('#levelProgress').innerHTML = LEVELS.map(lv => {
+      const ls = LESSONS.filter(l => l.level === lv.id);
+      const d = ls.filter(l => passed.has(l.id)).length;
+      const pct = Math.round((d / ls.length) * 100);
+      return `<div class="lv-row"><div class="d-flex justify-content-between"><span><i class="fa-solid ${lv.icon} me-2" style="color:${lv.color}"></i>${esc(lv[lang])}</span><span>${num(d)}/${num(ls.length)}</span></div>
+        <div class="progress"><div class="progress-bar" style="width:${pct}%;background:${lv.color}"></div></div></div>`;
+    }).join('');
+
+    // Chart (last 30 sessions)
+    const recent = rows.slice(-30);
+    if (progressChart) progressChart.destroy();
+    progressChart = new Chart($('#progressChart'), {
+      type: 'line',
+      data: {
+        labels: recent.map((h, i) => num(rows.length - recent.length + i + 1)),
+        datasets: [
+          { label: `${t('speed')} (${t('wpm')})`, data: recent.map(h => h.wpm), borderColor: '#1565c0', backgroundColor: 'rgba(21,101,192,.12)', fill: true, tension: .35, yAxisID: 'y' },
+          { label: `${t('accuracy')} (%)`, data: recent.map(h => h.acc), borderColor: '#16a34a', backgroundColor: '#16a34a', borderDash: [5, 4], tension: .35, yAxisID: 'y1' }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom' },
+          tooltip: { callbacks: { title: items => { const h = recent[items[0].dataIndex]; const l = lessonOf(h.lessonId); return `${l ? l.title[lang] : h.lessonId} · ${studentLabel(h.student)}`; } } }
+        },
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: t('wpm') } },
+          y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%' } }
+        }
+      }
+    });
+
+    // History table
+    const body = $('#historyBody');
+    if (!rows.length) {
+      body.innerHTML = `<tr><td colspan="9"><div class="empty-state"><i class="fa-regular fa-folder-open"></i>${esc(t('noHistory'))}</div></td></tr>`;
+      return;
+    }
+    const locale = lang === 'km' ? 'km-KH' : 'en-GB';
+    body.innerHTML = rows.slice().reverse().slice(0, 300).map(h => {
+      const l = lessonOf(h.lessonId);
+      const lv = levelOf(h.level);
+      let d;
+      try { d = new Date(h.date).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { d = h.date; }
+      return `<tr>
+        <td>${esc(d)}</td><td>${esc(studentLabel(h.student))}</td>
+        <td><i class="fa-solid ${lv.icon} me-1" style="color:${lv.color}"></i>${esc(l ? l.title[lang] : h.lessonId)}</td>
+        <td class="text-end fw-semibold">${num(Math.round(h.wpm))}</td><td class="text-end">${num(h.cpm)}</td>
+        <td class="text-end">${num(Math.round(h.acc))}%</td><td class="text-end text-danger">${num(h.incorrect)}</td>
+        <td class="text-end">${fmtTime(h.time * 1000, false)}</td><td class="stars-cell">${starsHtml(h.stars)}</td></tr>`;
+    }).join('');
+  }
+
+  function filteredRows() {
+    const f = $('#filterStudent').value || '__all';
+    return history.filter(h => f === '__all' || 'u:' + h.student === f);
+  }
+
+  function exportCsv() {
+    const rows = filteredRows();
+    const head = ['Date', 'Student', 'Level', 'Lesson', 'Duration (s)', 'Time used (s)', 'WPM', 'CPM', 'Accuracy (%)', 'Correct', 'Incorrect', 'Progress (%)', 'Completed', 'Stars'];
+    const q = v => `"${String(v).replace(/"/g, '""')}"`;
+    const lines = [head.map(q).join(',')].concat(rows.map(h => {
+      const l = lessonOf(h.lessonId);
+      return [h.date, studentLabel(h.student), levelOf(h.level).en, l ? `${l.title.en} / ${l.title.km}` : h.lessonId,
+        h.duration, h.time, h.wpm, h.cpm, h.acc, h.correct, h.incorrect, h.progress, h.completed ? 'yes' : 'no', h.stars].map(q).join(',');
+    }));
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `khmer-typing-history-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function clearHistory() {
+    if (!history.length || !confirm(t('confirmClear'))) return;
+    const f = $('#filterStudent').value || '__all';
+    history = f === '__all' ? [] : history.filter(h => 'u:' + h.student !== f);
+    saveHistory();
+    $('#filterStudent').value = '__all';
+    renderProgress();
+    renderLessonList();
+  }
+
+  /* ================================================================
+     Views, language, settings
+     ================================================================ */
+  function switchView(v) {
+    currentView = v;
+    $$('.app-tabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+    $('#view-practice').classList.toggle('d-none', v !== 'practice');
+    $('#view-progress').classList.toggle('d-none', v !== 'progress');
+    if (v === 'progress') { if (S.status === 'running') pauseTest(); renderProgress(); }
+  }
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    $$('[data-i18n]').forEach(el => (el.textContent = t(el.dataset.i18n)));
+    $$('[data-i18n-ph]').forEach(el => (el.placeholder = t(el.dataset.i18nPh)));
+    $$('[data-i18n-title]').forEach(el => (el.title = t(el.dataset.i18nTitle)));
+    $('#helpBody').innerHTML = t('helpBody');
+    $('#langToggle').textContent = lang === 'km' ? 'EN' : 'ខ្មែរ';
+    document.title = `${t('appTitle')} | ${t('schoolName')}`;
+    if (window.Chart) Chart.defaults.font.family = "'Noto Sans Khmer', 'Inter', sans-serif";
+    buildKeyboard();
+    renderLegend();
+    renderDurationButtons();
+    renderLessonList();
+    renderLessonHeader();
+    updateGuide(); updateStats(); updateTimer(); updateInputDisplay();
+    if (currentView === 'progress') renderProgress();
+  }
+
+  function applyVisibility() {
+    $('#keyboardWrap').classList.toggle('d-none', !settings.showKeyboard);
+    $('#handColL').classList.toggle('d-none', !settings.showHands);
+    $('#handColR').classList.toggle('d-none', !settings.showHands);
+  }
+
+  function bindSettings() {
+    const map = { swBuiltin: 'builtin', swSound: 'sound', swKeyboard: 'showKeyboard', swHands: 'showHands', swRepeat: 'repeat' };
+    Object.entries(map).forEach(([id, key]) => {
+      const el = $('#' + id);
+      el.checked = !!settings[key];
+      el.addEventListener('change', () => {
+        settings[key] = el.checked;
+        saveSettings();
+        applyVisibility();
+        if (key === 'builtin' && el.checked) $('#latinWarn').classList.add('d-none');
+      });
+    });
+  }
+
+  /* ================================================================
+     Input handling
+     ================================================================ */
+  function flushCapture() {
+    const v = cap.value;
+    cap.value = '';
+    for (const ch of v) handleChar(ch);
+  }
+  cap.addEventListener('input', e => { if (!e.isComposing) flushCapture(); });
+  cap.addEventListener('compositionend', flushCapture);
+  cap.addEventListener('paste', e => e.preventDefault());
+  cap.addEventListener('drop', e => e.preventDefault());
+  cap.addEventListener('focus', () => { $('#typeArea').classList.add('focused'); $('#typeHint').classList.add('d-none'); updateInputDisplay(); });
+  cap.addEventListener('blur', () => {
+    $('#typeArea').classList.remove('focused');
+    $('#typeHint').classList.toggle('d-none', S.pos > 0 || S.status !== 'idle');
+    updateInputDisplay();
+  });
+  $('#typeArea').addEventListener('mousedown', e => { if (e.target !== cap) { e.preventDefault(); focusInput(); } });
+
+  document.addEventListener('keydown', e => {
+    if (currentView !== 'practice') return;
+    if (document.querySelector('.modal.show')) return;
+    const tgt = e.target;
+    const isCap = tgt === cap;
+    if (!isCap && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
+    if (e.ctrlKey && !e.altKey) return;   // keep browser shortcuts (Ctrl+R etc.)
+    if (e.metaKey) return;
+
+    flashKey(e.code, 'pressed');
+
+    if (e.key === 'Escape') { e.preventDefault(); togglePause(); return; }
+    if (S.status === 'paused' || S.status === 'finished') return;
+
+    if (settings.builtin) {
+      const altGr = e.getModifierState && (e.getModifierState('AltGraph') || (e.ctrlKey && e.altKey));
+      let str = null;
+      if (e.code === 'Space') str = ' ';
+      else if (KH_KEYS[e.code]) {
+        const k = KH_KEYS[e.code];
+        str = altGr ? k.g || null : e.shiftKey ? k.s : k.n;
+      }
+      if (str) {
+        e.preventDefault();
+        if (!isCap) focusInput();
+        for (const ch of str) handleChar(ch);
+      }
+      return;
+    }
+    // Native Khmer keyboard: route keystrokes into the capture field.
+    if (!isCap && (e.key.length === 1 || e.key === 'Process' || e.key === 'Unidentified')) {
+      if (e.key === ' ' && tgt.tagName === 'BUTTON') e.preventDefault();
+      focusInput();
+      if (e.key === ' ' && tgt.tagName === 'BUTTON') handleChar(' ');
+    }
+  });
+
+  /* ================================================================
+     Wire up UI
+     ================================================================ */
+  $('#btnStart').addEventListener('click', startTest);
+  $('#btnPause').addEventListener('click', pauseTest);
+  $('#btnResume').addEventListener('click', resumeTest);
+  $('#overlayResume').addEventListener('click', resumeTest);
+  $('#btnRestart').addEventListener('click', () => { resetTest(); focusInput(); });
+  $('#customApply').addEventListener('click', applyCustom);
+  $('#customMin').addEventListener('keydown', e => { if (e.key === 'Enter') applyCustom(); });
+  $('#enableBuiltin').addEventListener('click', () => {
+    settings.builtin = true; saveSettings();
+    $('#swBuiltin').checked = true;
+    $('#latinWarn').classList.add('d-none');
+    focusInput();
+  });
+  $('#btnRetry').addEventListener('click', () => { resultModal.hide(); resetTest(); setTimeout(focusInput, 350); });
+  $('#btnNext').addEventListener('click', () => {
+    resultModal.hide();
+    const i = LESSONS.findIndex(l => l.id === S.lesson.id);
+    loadLesson(LESSONS[(i + 1) % LESSONS.length].id);
+    setTimeout(focusInput, 350);
+  });
+  $$('.app-tabs .nav-link').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+  $('#langToggle').addEventListener('click', () => {
+    lang = lang === 'km' ? 'en' : 'km';
+    settings.lang = lang; saveSettings();
+    applyLang();
+  });
+  const nameInput = $('#studentName');
+  nameInput.value = settings.student;
+  nameInput.addEventListener('input', () => { settings.student = nameInput.value; saveSettings(); renderLessonList(); });
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') { nameInput.blur(); focusInput(); } });
+  $('#filterStudent').addEventListener('change', renderProgress);
+  $('#btnExport').addEventListener('click', exportCsv);
+  $('#btnClear').addEventListener('click', clearHistory);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S.status === 'running') pauseTest(); });
+
+  /* ---------------- Init ---------------- */
+  buildHands();
+  bindSettings();
+  applyVisibility();
+  S.lesson = lessonOf(settings.lastLesson) || LESSONS[0];
+  applyLang();
+  resetTest();
+  renderLessonHeader();
+  renderLessonList();
+  // Fonts load async: re-check scroll positions once ready.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scrollCurrent);
+})();
