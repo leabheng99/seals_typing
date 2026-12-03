@@ -397,3 +397,304 @@ kbd { background: #1e293b; border-radius: 6px; font-family: 'Inter', monospace; 
   .kb-row { gap: 3px; }
   .key .k-shift, .key .k-latin, .key .k-alt { display: none; }
 }
+
+/* ==========================================================
+   Fit-to-screen practice layout
+   Lesson text, typing area, keyboard and hands all visible at once.
+   Heights scale with the viewport height (vh) so it fits laptops too.
+   ========================================================== */
+.app-nav { padding: .3rem 0; }
+.brand-logo { width: 46px; height: 46px; }
+.app-main { padding-top: .8rem; }
+@media (min-width: 992px) { .sidebar-wrap { top: 80px; } .sidebar-card { max-height: calc(100vh - 96px); } }
+
+.practice-view { display: flex; flex-direction: column; gap: .6rem; }
+
+/* Control bar: one compact line */
+.control-card .card-body { padding: .5rem .9rem; gap: .75rem !important; }
+.lesson-head { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.lesson-head .lesson-title { font-size: 1.08rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lesson-desc { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timer-settings { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.timer-settings .small-label { margin: 0; }
+.duration-group button { padding: .26rem .6rem; font-size: .8rem; }
+.action-btns .btn { padding: .38rem .85rem; }
+
+/* Middle: text + input on the left, stats on the right */
+.mid-row { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: .6rem; }
+.mid-main { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.stat-card { display: flex; align-items: center; gap: .6rem; padding: .45rem .7rem; }
+.stat-icon { position: static; flex: none; width: 34px; height: 34px; }
+.stat-body { min-width: 0; flex: 1; }
+.stat-label { padding-right: 0; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-value { font-size: clamp(1.05rem, 2.6vh, 1.45rem); line-height: 1.25; }
+.stat-sub { font-size: .66rem; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-bar { margin-top: .25rem; height: 5px; }
+
+.lesson-card .card-header { padding: .3rem .9rem; }
+.lesson-card .card-body { padding: .3rem .9rem .4rem; }
+.lesson-card .card-body::before { width: 90px; height: 90px; }
+.lesson-text { font-size: clamp(1.2rem, 3.1vh, 2rem); line-height: 2; max-height: calc(2em * 2 + .3rem); }
+
+.input-card .card-body { padding: .5rem .9rem; }
+.type-area { min-height: clamp(46px, 6.4vh, 62px); padding: .15rem .9rem .15rem 7.2rem; }
+.type-tag {
+  position: absolute; left: .6rem; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .7rem; font-weight: 600; color: var(--primary); background: var(--primary-soft); border-radius: 8px; padding: .2rem .45rem; white-space: nowrap;
+}
+.typed-line { font-size: clamp(1.05rem, 2.6vh, 1.5rem); line-height: 1.8; }
+.type-hint { left: 6.6rem; }
+
+/* Keyboard + hands */
+.kb-card .card-body { padding: .6rem .9rem .45rem; }
+.keyboard { padding: 8px; gap: 4px; }
+.kb-row { gap: 4px; }
+.key { height: clamp(26px, 5.1vh, 54px); }
+.hands-row { margin-top: .3rem; gap: .6rem; }
+.hand svg { height: clamp(90px, 18vh, 220px); width: auto; max-width: 100%; }
+.hand-label { display: none; }
+.guide-panel { min-height: 0; padding: .45rem .7rem; gap: .3rem; }
+.gp-chip { height: clamp(32px, 4.4vh, 46px); min-width: 34px; font-size: 1.2rem; }
+.kcap { height: clamp(34px, 4.6vh, 46px); min-width: 40px; }
+.finger-legend { margin-top: .3rem; font-size: .72rem; }
+
+/* Short screens (e.g. 1366×768 laptops) — drop the extras */
+@media (max-height: 820px) {
+  .finger-legend, .lesson-desc, .timer-settings .small-label { display: none !important; }
+  .stat-sub { display: none; }
+}
+
+/* Tablet / phone: stack */
+@media (max-width: 1199.98px) { .mid-row { grid-template-columns: minmax(0, 1fr) 280px; } }
+@media (max-width: 991.98px) {
+  .mid-row { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 767.98px) {
+  .hands-row { grid-template-columns: 1fr 1fr; }
+  .guide-panel { grid-column: 1 / -1; order: -1; }
+  .type-tag { display: none; }
+  .type-area { padding-left: .9rem; }
+  .type-hint { left: 0; }
+}
+@media (max-width: 575.98px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* Very short screens (≤ 760px tall): squeeze further so the hands stay visible */
+@media (max-height: 760px) {
+  .app-nav { padding: .15rem 0; }
+  .brand-logo { width: 40px; height: 40px; }
+  .app-main { padding-top: .5rem; }
+  .practice-view, .mid-main, .mid-row { gap: .45rem; }
+  .lesson-card .card-header { display: none !important; }
+  .lesson-card .card-body { padding-top: .25rem; }
+  .control-card .card-body { padding: .35rem .8rem; }
+  .stat-card { padding: .3rem .6rem; }
+  .stat-icon { width: 28px; height: 28px; font-size: .8rem; }
+  .key { height: clamp(24px, 4.5vh, 40px); }
+  .key .k-shift, .key .k-latin, .key .k-alt { font-size: .55rem; }
+  .kb-card .card-body { padding: .45rem .8rem .35rem; }
+  .hand svg { height: clamp(76px, 18vh, 150px); }
+  .guide-panel { padding: .3rem .6rem; gap: .2rem; }
+  .gp-finger .sub, .gp-title { display: none; }
+  .gp-chip { height: 30px; font-size: 1.05rem; }
+  .kcap { height: 32px; }
+}
+
+/* ---------------- Full-screen button & mode ---------------- */
+.btn-fs {
+  height: 38px; display: inline-flex; align-items: center; gap: .4rem; padding: 0 .8rem; border-radius: 11px; border: 0;
+  background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; font-weight: 600; font-size: .85rem;
+  box-shadow: 0 4px 12px rgba(21, 101, 192, .3);
+}
+.btn-fs:hover, .btn-fs:focus { color: #fff; filter: brightness(1.1); }
+.btn-fs.active { background: linear-gradient(135deg, var(--accent), #a3121a); box-shadow: 0 4px 12px rgba(215, 25, 32, .3); }
+@media (max-width: 1199.98px) { .btn-fs { width: 38px; padding: 0; justify-content: center; } }
+
+/* In full screen: hide the lesson list and footer, give the practice area the whole width */
+body.is-fullscreen #sidebarCol, body.is-fullscreen .app-footer { display: none !important; }
+body.is-fullscreen main { flex: 0 0 100%; max-width: 100%; width: 100%; }
+body.is-fullscreen .app-main { padding-left: 1.25rem; padding-right: 1.25rem; }
+body.is-fullscreen .keyboard, body.is-fullscreen .hands-row { max-width: 1180px; }
+body.is-fullscreen .mid-row { grid-template-columns: minmax(0, 1fr) 360px; }
+
+/* ---------------- Typing language switch (Khmer / English) ---------------- */
+.typing-switch {
+  display: inline-flex; align-items: center; gap: 3px; padding: 3px; height: 38px; border-radius: 12px;
+  background: var(--primary-soft); border: 1px solid #cfe0f5;
+}
+.typing-switch .ts-label { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 600; color: var(--primary-2); padding: 0 .4rem; }
+.typing-switch button {
+  height: 30px; display: inline-flex; align-items: center; gap: .35rem; border: 0; border-radius: 9px; padding: 0 .6rem;
+  background: transparent; color: var(--primary-2); font-weight: 600; font-size: .82rem; transition: background .2s, color .2s;
+}
+.typing-switch button:hover { background: rgba(21, 101, 192, .1); }
+.typing-switch button.active { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; box-shadow: 0 3px 8px rgba(21, 101, 192, .3); }
+.typing-switch .ts-glyph {
+  width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: .78rem; font-weight: 700;
+  background: #fff; color: var(--primary);
+}
+.typing-switch button.active .ts-glyph { color: var(--accent); }
+
+/* English typing: Latin font for lesson text, input, keys and guide */
+body.typing-en .lesson-text, body.typing-en .typed-line, body.typing-en .gp-chip, body.typing-en .kcap b,
+body.typing-en .missed-row .m-char { font-family: 'Inter', system-ui, sans-serif; }
+body.typing-en .lesson-text { letter-spacing: .01em; }
+body.typing-en .key .k-main.k-en { font-family: 'Inter', system-ui, sans-serif; font-weight: 600; }
+body.typing-en .key .k-shift { font-family: 'Inter', system-ui, sans-serif; }
+
+.lang-badge { display: inline-block; font-size: .62rem; font-weight: 700; padding: .05rem .35rem; border-radius: 5px; margin-right: .35rem; background: #fee2e2; color: var(--accent); vertical-align: middle; }
+.lang-badge.km { background: var(--primary-soft); color: var(--primary); }
+
+/* ---------------- Developer credit ---------------- */
+.dev-credit {
+  position: sticky; bottom: 0; z-index: 2; width: 100%; display: flex; align-items: center; gap: .65rem; text-align: left;
+  margin-top: .75rem; padding: .55rem .65rem; border: 1px solid #cfe0f5; border-radius: 14px;
+  background: linear-gradient(135deg, #fff, var(--primary-soft)); box-shadow: 0 -6px 16px rgba(255, 255, 255, .9), 0 4px 12px rgba(11, 61, 145, .08);
+  transition: transform .2s, box-shadow .2s;
+}
+.dev-credit:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(11, 61, 145, .16); }
+.dev-credit > i { margin-left: auto; color: var(--primary); opacity: .7; }
+.dev-avatar {
+  width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary), 0 3px 8px rgba(0, 0, 0, .2);
+}
+.dev-meta { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.dev-meta small { font-size: .7rem; color: var(--muted); }
+.dev-meta strong { font-size: .92rem; color: var(--primary-2); font-family: 'Inter', var(--font); letter-spacing: .02em; }
+
+.footer-sep { width: 1px; height: 32px; background: var(--line); }
+.footer-dev { display: flex; align-items: center; gap: .55rem; border: 0; background: transparent; padding: 0; text-align: left; color: var(--muted); font-size: .8rem; }
+.footer-dev img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--accent); }
+.footer-dev small { display: block; font-size: .72rem; }
+.footer-dev strong { display: block; color: var(--primary-2); font-family: 'Inter', var(--font); }
+.footer-dev:hover strong { color: var(--accent); }
+
+.about-modal { border: 0; border-radius: 22px; overflow: hidden; text-align: center; }
+.about-close { position: absolute; top: .9rem; right: .9rem; z-index: 3; }
+.about-hero { position: relative; height: 130px; background: linear-gradient(130deg, var(--primary) 0%, var(--primary-2) 100%); }
+.about-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+.about-watermark { position: absolute; right: -30px; top: -30px; width: 170px; opacity: .12; filter: grayscale(1) brightness(3); }
+.about-photo-ring {
+  position: absolute; left: 50%; bottom: -70px; transform: translateX(-50%); width: 148px; height: 148px; border-radius: 50%; padding: 5px;
+  background: conic-gradient(from 200deg, var(--primary), var(--accent), var(--primary)); box-shadow: 0 12px 28px rgba(11, 61, 145, .3); z-index: 2;
+}
+.about-photo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 4px solid #fff; background: #fff; }
+.about-body { padding: 82px 1.75rem 1.6rem; }
+.about-role { display: inline-flex; align-items: center; font-size: .78rem; font-weight: 700; color: var(--accent); background: #fdecec; border-radius: 99px; padding: .2rem .75rem; }
+.about-name { font-family: 'Inter', var(--font); font-weight: 800; color: var(--primary-2); margin: .55rem 0 .4rem; letter-spacing: .03em; }
+.about-text { color: var(--ink-2); font-size: .9rem; line-height: 1.8; margin-bottom: 1.1rem; }
+.about-school { display: flex; align-items: center; justify-content: center; gap: .7rem; text-align: left; padding: .7rem; border-radius: 14px; background: var(--primary-soft); }
+.about-school img { width: 46px; height: 46px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(11, 61, 145, .2); }
+.about-school strong { display: block; color: var(--primary-2); font-size: .92rem; }
+.about-school small { display: block; color: var(--muted); font-size: .75rem; }
+@media (max-width: 575.98px) { .footer-sep { display: none; } .app-footer { flex-wrap: wrap; } }
+
+/* ---------------- Footer (redesigned) ---------------- */
+.app-footer {
+  position: relative; display: block; padding: 0; margin-top: .5rem; color: var(--ink-2); font-size: .82rem;
+  background: rgba(255, 255, 255, .85); backdrop-filter: blur(10px);
+  box-shadow: 0 -6px 24px rgba(11, 61, 145, .06);
+}
+.app-footer::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px;
+  background: linear-gradient(90deg, var(--primary-2) 0%, var(--primary) 55%, var(--accent) 100%);
+}
+.footer-inner {
+  max-width: 1400px; margin: 0 auto; padding: 1.15rem 1.5rem 1.1rem;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1.25rem;
+}
+.footer-school { display: flex; align-items: center; gap: .75rem; }
+.footer-school img { width: 54px; height: 54px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(11, 61, 145, .22); }
+.footer-school strong { display: block; color: var(--primary-2); font-size: .98rem; }
+.footer-school small { display: block; color: var(--muted); font-family: 'Inter', sans-serif; font-size: .72rem; letter-spacing: .03em; text-transform: uppercase; }
+
+.footer-center { text-align: center; }
+.footer-app { display: inline-flex; align-items: center; gap: .45rem; font-weight: 700; color: var(--primary-2); }
+.footer-app i { color: var(--accent); }
+.footer-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: .4rem; margin: .45rem 0 .35rem; }
+.footer-tags > span {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .18rem .6rem; border-radius: 99px;
+  background: var(--primary-soft); color: var(--primary); font-size: .72rem; font-weight: 600;
+}
+.footer-copy { font-size: .72rem; color: var(--muted); }
+
+.footer-dev {
+  justify-self: end; display: flex; align-items: center; gap: .7rem; padding: .45rem .9rem .45rem .45rem;
+  border: 1px solid #cfe0f5; border-radius: 99px; background: linear-gradient(135deg, #fff, var(--primary-soft));
+  color: var(--muted); text-align: left; box-shadow: 0 4px 14px rgba(11, 61, 145, .08); transition: transform .2s, box-shadow .2s;
+}
+.footer-dev:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(11, 61, 145, .16); }
+.footer-dev img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+.footer-dev .fd-text small { display: block; font-size: .7rem; }
+.footer-dev .fd-text strong { display: block; color: var(--primary-2); font-family: 'Inter', var(--font); font-size: .95rem; letter-spacing: .02em; }
+.footer-dev > i { color: var(--primary); font-size: .75rem; margin-left: .2rem; transition: transform .2s; }
+.footer-dev:hover > i { transform: translateX(3px); }
+.footer-dev:hover strong { color: var(--primary-2); }
+.footer-sep { display: none; }
+
+@media (max-width: 991.98px) {
+  .footer-inner { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: .9rem; }
+  .footer-school { flex-direction: column; gap: .4rem; }
+  .footer-dev { justify-self: center; }
+}
+
+/* Footer: align its edges with the page content (same gutters as the cards above) */
+.footer-inner {
+  max-width: none; margin: 0; padding: 1rem .75rem;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 1rem;
+}
+.footer-school { justify-self: start; min-width: 0; }
+.footer-school > div { min-width: 0; }
+.footer-school strong, .footer-school small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.footer-school small { text-transform: none; letter-spacing: 0; font-size: .76rem; }
+html[lang="en"] .footer-school small { font-family: var(--font); }
+.footer-dev { justify-self: end; }
+@media (max-width: 991.98px) {
+  .footer-inner { grid-template-columns: 1fr; padding: 1.1rem .75rem 1.3rem; }
+  .footer-school, .footer-dev { justify-self: center; }
+}
+
+/* Desktop: stretch the practice area so the keyboard card ends level with the lesson list,
+   and let the hands use the extra space instead of being squeezed under the keyboard. */
+@media (min-width: 992px) {
+  .practice-view { min-height: calc(100vh - 96px); }
+  .kb-card { flex: 1 1 auto; }
+  .kb-card .card-body { display: flex; flex-direction: column; }
+  .kb-card .hands-row { flex: 1 1 auto; align-items: center; margin-top: .6rem; }
+  .kb-card .finger-legend { margin-top: auto; padding-top: .4rem; }
+}
+
+/* Desktop: keep the control bar on one line (lesson title truncates instead of wrapping) */
+@media (min-width: 992px) {
+  .control-card .card-body { flex-wrap: nowrap !important; }
+  .lesson-head { flex: 1 1 auto; min-width: 0; }
+  .lesson-head > .min-w-0 { min-width: 0; overflow: hidden; }
+  .timer-settings { flex: none; flex-wrap: nowrap; }
+  .action-btns { flex: none; }
+}
+@media (min-width: 992px) and (max-width: 1399.98px) {
+  #btnRestart span { display: none; }
+  #btnRestart i + span { margin: 0; }
+  .timer-settings .small-label { display: none; }
+  .level-badge { padding: .15rem .45rem; }
+}
+/* Tall desktop screens: bigger hands to use the stretched space */
+@media (min-width: 992px) and (min-height: 860px) {
+  .hand svg { height: clamp(150px, 20.5vh, 250px); }
+}
+
+/* ---------------- Lesson list: hide / show ---------------- */
+.sidebar-title { position: relative; }
+.sidebar-collapse-btn {
+  margin-left: auto; width: 30px; height: 30px; border-radius: 9px; border: 1px solid #cfe0f5; align-items: center; justify-content: center;
+  background: var(--primary-soft); color: var(--primary); font-size: .8rem; transition: background .2s, color .2s;
+}
+.sidebar-collapse-btn:hover { background: var(--primary); color: #fff; }
+#btnSidebar.active { background: var(--primary); color: #fff; }
+@media (min-width: 992px) {
+  body.sidebar-collapsed #sidebarCol { display: none !important; }
+  body.sidebar-collapsed main { flex: 0 0 100%; max-width: 100%; width: 100%; }
+  body.sidebar-collapsed .keyboard, body.sidebar-collapsed .hands-row { max-width: 1180px; }
+  body.sidebar-collapsed .mid-row { grid-template-columns: minmax(0, 1fr) 360px; }
+}

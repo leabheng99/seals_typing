@@ -32,7 +32,13 @@
     return num(String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'));
   }
   const levelOf = id => LEVELS.find(l => l.id === id) || LEVELS[0];
-  const lessonOf = id => LESSONS.find(l => l.id === id);
+  /* Typing language (what students type) is separate from the UI language. */
+  const typingLang = () => (settings.typingLang === 'en' ? 'en' : 'km');
+  const KEYS = () => LAYOUTS[typingLang()].keys;
+  const lessonsFor = (tl = typingLang()) => (tl === 'en' ? EN_LESSONS : LESSONS);
+  const ALL_LESSONS = LESSONS.concat(EN_LESSONS);
+  const lessonOf = id => ALL_LESSONS.find(l => l.id === id);
+  const lessonLang = l => (EN_LESSONS.includes(l) ? 'en' : 'km');
   const studentKey = () => (settings.student || '').trim();
   const studentLabel = s => (s ? s : t('guest'));
   const starsHtml = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'fa-solid' : 'fa-regular'} fa-star"></i>`).join('');
@@ -95,15 +101,21 @@
         k.dataset.code = code;
         const f = FINGER_OF[code];
         if (f) k.style.setProperty('--fc', FINGERS[f].color);
-        const m = KH_KEYS[code];
-        if (m) {
+        const m = KEYS()[code];
+        if (m && typingLang() === 'en') {
+          // English: letters show as capitals like a real keyboard; symbols show both levels.
+          const letter = /^[a-z]$/.test(m.n);
+          k.innerHTML =
+            `<span class="k-shift">${letter ? '' : esc(m.s)}</span>` +
+            `<span class="k-main k-en">${esc(letter ? m.s : m.n)}</span>`;
+        } else if (m) {
           k.innerHTML =
             `<span class="k-shift">${m.s ? esc(dispChar(m.s)) : ''}</span>` +
             `<span class="k-main">${esc(dispChar(m.n))}</span>` +
             `<span class="k-latin">${esc(m.l.toUpperCase())}</span>` +
             (m.g ? `<span class="k-alt">${esc(m.g)}</span>` : '');
         } else {
-          const label = code === 'Space' ? `${t('space')} · Space` : SPECIAL_LABELS[code] || '';
+          const label = code === 'Space' ? (lang === 'km' ? `${t('space')} · Space` : 'Space') : SPECIAL_LABELS[code] || '';
           k.innerHTML = `<span class="k-label">${esc(label)}</span>`;
           if (!/Shift|Space|AltRight/.test(code)) k.classList.add('mod-plain');
         }
@@ -273,7 +285,7 @@
           <span class="sub">${esc(t('pressBackspace'))}</span></div>`;
       return;
     }
-    const e = findKey(S.text, S.pos);
+    const e = findKey(S.text, S.pos, typingLang());
     const ci = S.charCluster[S.pos];
     const c = S.clusters[ci];
     const curEnd = S.pos + (e ? e.str.length : 1);
@@ -298,7 +310,7 @@
     if (e.mod === 's') { modCode = FINGERS[fid].hand === 'L' ? 'ShiftRight' : 'ShiftLeft'; modName = 'Shift'; }
     else if (e.mod === 'g') { modCode = 'AltRight'; modName = 'AltGr'; }
 
-    const latin = e.code === 'Space' ? 'Space' : (KH_KEYS[e.code] ? KH_KEYS[e.code].l.toUpperCase() : '');
+    const latin = e.code === 'Space' ? 'Space' : (KEYS()[e.code] ? KEYS()[e.code].l.toUpperCase() : '');
     let keysHtml = '';
     let modLine = '';
     if (modCode) {
@@ -423,8 +435,9 @@
   /* ---------------- Core: process one typed character ---------------- */
   const isSpaceChar = ch => ch === ' ' || ch === '​' || ch === ' ';
   let latinTimer = null;
-  function warnLatin() {
+  function warnLatin(key) {
     const w = $('#latinWarn');
+    $('#latinWarnText').textContent = t(key);
     w.classList.remove('d-none');
     clearTimeout(latinTimer);
     latinTimer = setTimeout(() => w.classList.add('d-none'), 7000);
@@ -436,8 +449,10 @@
     const target = S.text[S.pos];
     if (target === undefined) return;
 
-    // Latin letters/digits while the lesson expects Khmer: the OS keyboard is not Khmer.
-    if (/[A-Za-z0-9]/.test(ch) && /[ក-៿᧠-᧿]/.test(target)) { warnLatin(); return; }
+    // Wrong OS keyboard language: Latin typed for a Khmer lesson, or Khmer typed for an English lesson.
+    const isKh = c => /[ក-៿᧠-᧿]/.test(c);
+    if (/[A-Za-z0-9]/.test(ch) && isKh(target)) { warnLatin('latinWarn'); return; }
+    if (isKh(ch) && !isKh(target)) { warnLatin('khmerWarn'); return; }
     if (S.status === 'idle') startTest();
 
     const ok = ch === target || (target === ' ' && isSpaceChar(ch));
@@ -563,9 +578,9 @@
     const missed = Object.entries(S.missed).sort((a, b) => b[1] - a[1]).slice(0, 5);
     $('#missedList').innerHTML = missed.length
       ? missed.map(([ch, n]) => {
-          const e = findKey(ch, 0);
+          const e = findKey(ch, 0, typingLang());
           let key = '';
-          if (e) key = (e.mod === 's' ? 'Shift + ' : e.mod === 'g' ? 'AltGr + ' : '') + (e.code === 'Space' ? 'Space' : KH_KEYS[e.code].l.toUpperCase());
+          if (e) key = (e.mod === 's' ? 'Shift + ' : e.mod === 'g' ? 'AltGr + ' : '') + (e.code === 'Space' ? 'Space' : KEYS()[e.code].l.toUpperCase());
           return `<div class="missed-row"><span class="m-char">${esc(ch === ' ' ? '␣' : dispChar(ch))}</span>
             <span class="m-key">${esc(key)}</span><span class="m-count">×${num(n)}</span></div>`;
         }).join('')
@@ -613,10 +628,11 @@
   }
 
   function renderWelcome() {
-    const passed = LESSONS.filter(l => { const b = bestFor(l.id); return b && b.stars > 0; }).length;
+    const all = lessonsFor();
+    const passed = all.filter(l => { const b = bestFor(l.id); return b && b.stars > 0; }).length;
     $('#welcomeName').textContent = studentLabel(studentKey());
-    $('#welcomeBar').style.width = (passed / LESSONS.length) * 100 + '%';
-    $('#welcomeSub').textContent = `${num(passed)}/${num(LESSONS.length)} ${t('passedOf')}`;
+    $('#welcomeBar').style.width = (passed / all.length) * 100 + '%';
+    $('#welcomeSub').textContent = `${num(passed)}/${num(all.length)} ${t('passedOf')}`;
   }
 
   function renderLessonList() {
@@ -624,7 +640,7 @@
     const list = $('#lessonList');
     list.innerHTML = '';
     LEVELS.forEach(lv => {
-      const lessons = LESSONS.filter(l => l.level === lv.id);
+      const lessons = lessonsFor().filter(l => l.level === lv.id);
       const done = lessons.filter(l => { const b = bestFor(l.id); return b && b.stars > 0; }).length;
       const sec = document.createElement('div');
       sec.className = 'level-group';
@@ -673,9 +689,11 @@
   }
 
   function loadLesson(id) {
-    S.lesson = lessonOf(id) || LESSONS[0];
-    settings.lastLesson = S.lesson.id;
+    S.lesson = lessonOf(id) || lessonsFor()[0];
+    settings.typingLang = lessonLang(S.lesson);
+    settings.lastLessons = Object.assign({}, settings.lastLessons, { [typingLang()]: S.lesson.id });
     saveSettings();
+    applyTypingLang();
     resetTest();
     renderLessonHeader();
     renderLessonList();
@@ -748,11 +766,11 @@
       card(t('bestSpeed'), `${num(Math.round(best))} <small class="fs-6 text-muted">${esc(t('wpm'))}</small>`, 'fa-gauge-high', '#0ea5e9') +
       card(t('avgAccuracy'), `${num(Math.round(avgAcc))}%`, 'fa-bullseye', '#16a34a') +
       card(t('totalTime'), hrs ? `${num(hrs)}h ${num(mins)}m` : `${num(mins)}m ${num(totalSec % 60)}s`, 'fa-clock', '#f59e0b') +
-      card(t('lessonsDone'), `${num(passed.size)}/${num(LESSONS.length)}`, 'fa-award', '#8b5cf6');
+      card(t('lessonsDone'), `${num(passed.size)}/${num(ALL_LESSONS.length)}`, 'fa-award', '#8b5cf6');
 
     // Level progress
     $('#levelProgress').innerHTML = LEVELS.map(lv => {
-      const ls = LESSONS.filter(l => l.level === lv.id);
+      const ls = ALL_LESSONS.filter(l => l.level === lv.id);
       const d = ls.filter(l => passed.has(l.id)).length;
       const pct = Math.round((d / ls.length) * 100);
       return `<div class="lv-row"><div class="d-flex justify-content-between"><span><i class="fa-solid ${lv.icon} me-2" style="color:${lv.color}"></i>${esc(lv[lang])}</span><span>${num(d)}/${num(ls.length)}</span></div>
@@ -798,7 +816,7 @@
       try { d = new Date(h.date).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { d = h.date; }
       return `<tr>
         <td>${esc(d)}</td><td>${esc(studentLabel(h.student))}</td>
-        <td><i class="fa-solid ${lv.icon} me-1" style="color:${lv.color}"></i>${esc(l ? l.title[lang] : h.lessonId)}</td>
+        <td><i class="fa-solid ${lv.icon} me-1" style="color:${lv.color}"></i>${l && lessonLang(l) === 'en' ? '<span class="lang-badge">EN</span>' : '<span class="lang-badge km">ខ្មែរ</span>'}${esc(l ? l.title[lang] : h.lessonId)}</td>
         <td class="text-end fw-semibold">${num(Math.round(h.wpm))}</td><td class="text-end">${num(h.cpm)}</td>
         <td class="text-end">${num(Math.round(h.acc))}%</td><td class="text-end text-danger">${num(h.incorrect)}</td>
         <td class="text-end">${fmtTime(h.time * 1000, false)}</td><td class="stars-cell">${starsHtml(h.stars)}</td></tr>`;
@@ -845,6 +863,7 @@
     $$('.app-tabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.view === v));
     $('#view-practice').classList.toggle('d-none', v !== 'practice');
     $('#view-progress').classList.toggle('d-none', v !== 'progress');
+    if (v === 'practice') scheduleFit();
     if (v === 'progress') { if (S.status === 'running') pauseTest(); renderProgress(); }
   }
 
@@ -864,12 +883,116 @@
     renderLessonHeader();
     updateGuide(); updateStats(); updateTimer(); updateInputDisplay();
     if (currentView === 'progress') renderProgress();
+    updateFsButton();
+    $('#footerLessonCount').textContent = num(ALL_LESSONS.length);
+    builtFor = typingLang();
+    applyTypingLang();
+    scheduleFit();
   }
+
+  /* ---------------- Fit the hands into the space left in the keyboard card ----------------
+     On desktop the keyboard card is stretched to end level with the lesson list.
+     Grow the hands into any free space, or shrink them if the card overflows. */
+  function fitHands() {
+    const svgs = $$('.hand svg');
+    if (!svgs.length) return;
+    if (window.innerWidth < 992 || !settings.showHands || currentView !== 'practice') {
+      svgs.forEach(s => (s.style.height = ''));
+      return;
+    }
+    const noSidebar = document.body.classList.contains('is-fullscreen') || document.body.classList.contains('sidebar-collapsed');
+    const target = noSidebar
+      ? $('.practice-view').getBoundingClientRect().top + window.innerHeight - 96
+      : $('.sidebar-card').getBoundingClientRect().bottom;
+    for (let pass = 0; pass < 2; pass++) {
+      const row = $('.kb-card .hands-row').getBoundingClientRect();
+      const col = $('#handColL').getBoundingClientRect();
+      const free = row.height - col.height;
+      const overflow = Math.max(0, $('.kb-card').getBoundingClientRect().bottom - target);
+      const cur = svgs[0].getBoundingClientRect().height;
+      const h = Math.round(Math.max(80, Math.min(260, cur + free - overflow - 4)));
+      if (Math.abs(h - cur) < 2) break;
+      svgs.forEach(s => (s.style.height = h + 'px'));
+    }
+  }
+  let fitRaf = 0;
+  const scheduleFit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitHands); };
+  window.addEventListener('resize', scheduleFit);
+
+  /* ---------------- Lesson list: hide / show ----------------
+     Desktop: collapse the column (remembered). Tablet/phone: open the slide-in panel. */
+  function applySidebar() {
+    const collapsed = !!settings.sidebarCollapsed;
+    document.body.classList.toggle('sidebar-collapsed', collapsed);
+    $('#btnSidebar').classList.toggle('active', collapsed && window.innerWidth >= 992);
+    $('#btnSidebar').setAttribute('aria-expanded', String(!collapsed));
+    scheduleFit();
+    setTimeout(scrollCurrent, 50);
+  }
+  function toggleSidebar() {
+    if (window.innerWidth < 992) {
+      bootstrap.Offcanvas.getOrCreateInstance($('#lessonSidebar')).toggle();
+      return;
+    }
+    settings.sidebarCollapsed = !settings.sidebarCollapsed;
+    saveSettings();
+    applySidebar();
+  }
+
+  /* ---------------- Typing language (Khmer / English) ---------------- */
+  let builtFor = null;
+  function applyTypingLang() {
+    const tl = typingLang();
+    document.body.classList.toggle('typing-en', tl === 'en');
+    $$('.typing-switch button').forEach(b => b.classList.toggle('active', b.dataset.tl === tl));
+    $('#lessonText').lang = $('#typedLine').lang = $('#guidePanel').lang = tl;
+    if (builtFor !== tl) { builtFor = tl; buildKeyboard(); }
+  }
+  function setTypingLang(tl) {
+    if (tl === typingLang()) return;
+    const list = lessonsFor(tl);
+    const id = (settings.lastLessons && settings.lastLessons[tl]) || list[0].id;
+    loadLesson(lessonOf(id) ? id : list[0].id);
+    focusInput();
+  }
+
+  /* ---------------- Full screen ---------------- */
+  const rootEl = document.documentElement;
+  const fsSupported = !!(rootEl.requestFullscreen || rootEl.webkitRequestFullscreen);
+  const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function toggleFullscreen() {
+    try {
+      const p = isFullscreen()
+        ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+        : (rootEl.requestFullscreen || rootEl.webkitRequestFullscreen).call(rootEl);
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* not allowed */ }
+  }
+  function updateFsButton() {
+    const btn = $('#btnFullscreen');
+    if (!fsSupported) { btn.classList.add('d-none'); return; }
+    const on = isFullscreen();
+    document.body.classList.toggle('is-fullscreen', on);
+    btn.classList.toggle('active', on);
+    btn.querySelector('i').className = 'fa-solid ' + (on ? 'fa-compress' : 'fa-expand');
+    const label = t(on ? 'exitFullscreen' : 'fullscreen');
+    $('#fsLabel').textContent = label;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  }
+  function onFsChange() {
+    updateFsButton();
+    scheduleFit();
+    setTimeout(() => { scrollCurrent(); if (currentView === 'practice') focusInput(); }, 150);
+  }
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
 
   function applyVisibility() {
     $('#keyboardWrap').classList.toggle('d-none', !settings.showKeyboard);
     $('#handColL').classList.toggle('d-none', !settings.showHands);
     $('#handColR').classList.toggle('d-none', !settings.showHands);
+    if (typeof scheduleFit === 'function') scheduleFit();
   }
 
   function bindSettings() {
@@ -941,8 +1064,8 @@
       const altGr = e.getModifierState && (e.getModifierState('AltGraph') || (e.ctrlKey && e.altKey));
       let str = null;
       if (e.code === 'Space') str = ' ';
-      else if (KH_KEYS[e.code]) {
-        const k = KH_KEYS[e.code];
+      else if (KEYS()[e.code]) {
+        const k = KEYS()[e.code];
         str = altGr ? k.g || null : e.shiftKey ? k.s : k.n;
       }
       if (str) {
@@ -963,6 +1086,11 @@
   /* ================================================================
      Wire up UI
      ================================================================ */
+  $('#btnFullscreen').addEventListener('click', toggleFullscreen);
+  $('#btnSidebar').addEventListener('click', toggleSidebar);
+  $('#btnSidebarClose').addEventListener('click', toggleSidebar);
+  window.addEventListener('resize', () => $('#btnSidebar').classList.toggle('active', !!settings.sidebarCollapsed && window.innerWidth >= 992));
+  $$('.typing-switch button').forEach(b => b.addEventListener('click', () => setTypingLang(b.dataset.tl)));
   $('#btnStart').addEventListener('click', startTest);
   $('#btnPause').addEventListener('click', pauseTest);
   $('#btnResume').addEventListener('click', resumeTest);
@@ -979,8 +1107,9 @@
   $('#btnRetry').addEventListener('click', () => { resultModal.hide(); resetTest(); setTimeout(focusInput, 350); });
   $('#btnNext').addEventListener('click', () => {
     resultModal.hide();
-    const i = LESSONS.findIndex(l => l.id === S.lesson.id);
-    loadLesson(LESSONS[(i + 1) % LESSONS.length].id);
+    const list = lessonsFor();
+    const i = list.findIndex(l => l.id === S.lesson.id);
+    loadLesson(list[(i + 1) % list.length].id);
     setTimeout(focusInput, 350);
   });
   $$('.app-tabs .nav-link').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
@@ -1001,12 +1130,15 @@
   /* ---------------- Init ---------------- */
   buildHands();
   bindSettings();
+  applySidebar();
   applyVisibility();
-  S.lesson = lessonOf(settings.lastLesson) || LESSONS[0];
+  if (!settings.lastLessons) settings.lastLessons = { km: settings.lastLesson || 'b1', en: 'e-b1' };
+  S.lesson = lessonOf(settings.lastLessons[typingLang()]) || lessonsFor()[0];
   applyLang();
   resetTest();
   renderLessonHeader();
   renderLessonList();
   // Fonts load async: re-check scroll positions once ready.
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scrollCurrent);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { scrollCurrent(); scheduleFit(); });
+  scheduleFit();
 })();

@@ -97,20 +97,39 @@ const FINGER_OF = (() => {
   return map;
 })();
 
+/* English — standard US QWERTY */
+const EN_KEYS = (() => {
+  const k = {};
+  const sym = {
+    Backquote: '`~', Digit1: '1!', Digit2: '2@', Digit3: '3#', Digit4: '4$', Digit5: '5%', Digit6: '6^',
+    Digit7: '7&', Digit8: '8*', Digit9: '9(', Digit0: '0)', Minus: '-_', Equal: '=+',
+    BracketLeft: '[{', BracketRight: ']}', Backslash: '\\|', Semicolon: ';:', Quote: '\'"',
+    Comma: ',<', Period: '.>', Slash: '/?'
+  };
+  Object.entries(sym).forEach(([code, p]) => (k[code] = { l: p[0], n: p[0], s: p[1] }));
+  'abcdefghijklmnopqrstuvwxyz'.split('').forEach(ch => (k['Key' + ch.toUpperCase()] = { l: ch, n: ch, s: ch.toUpperCase() }));
+  return k;
+})();
+
 /* Reverse lookup: text -> key. Longest output first (e.g. "ាំ" = Shift+A). */
-const CHAR_ENTRIES = (() => {
+function buildEntries(keys) {
   const arr = [];
-  Object.entries(KH_KEYS).forEach(([code, k]) => {
+  Object.entries(keys).forEach(([code, k]) => {
     [['n', k.n], ['s', k.s], ['g', k.g]].forEach(([mod, str]) => { if (str) arr.push({ str, code, mod }); });
   });
   arr.push({ str: ' ', code: 'Space', mod: 'n' });
   const pr = { n: 0, s: 1, g: 2 };
   arr.sort((a, b) => b.str.length - a.str.length || pr[a.mod] - pr[b.mod]);
   return arr;
-})();
+}
 
-function findKey(text, pos) {
-  for (const e of CHAR_ENTRIES) if (text.startsWith(e.str, pos)) return e;
+const LAYOUTS = {
+  km: { keys: KH_KEYS, entries: buildEntries(KH_KEYS) },
+  en: { keys: EN_KEYS, entries: buildEntries(EN_KEYS) }
+};
+
+function findKey(text, pos, layout = 'km') {
+  for (const e of LAYOUTS[layout].entries) if (text.startsWith(e.str, pos)) return e;
   return null;
 }
 
