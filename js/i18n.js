@@ -6,6 +6,9 @@ const I18N = {
     appTitle: 'កម្មវិធីបង្រៀនវាយអក្សរខ្មែរ',
     schoolName: 'សាលាភាសាអាស៊ីអាគ្នេយ៍',
     welcome: 'សូមស្វាគមន៍', passedOf: 'មេរៀនបានជាប់',
+    stopOnError: 'ឈប់នៅពេលវាយខុស',
+    stopOnErrorHelp: 'បើក = មិនទៅមុខរហូតដល់វាយត្រូវ។ បិទ = តួខុសនៅជាពណ៌ក្រហម ត្រូវចុច Backspace លុប ហើយវាយម្ដងទៀត',
+    fixError: 'មានតួអក្សរខុស!', pressBackspace: 'ចុច Backspace ដើម្បីលុបតួខុស ហើយវាយម្ដងទៀត',
     practice: 'ហាត់វាយ', progress: 'វឌ្ឍនភាព', lessons: 'មេរៀន',
     studentPh: 'ឈ្មោះសិស្ស', guest: 'ភ្ញៀវ',
     settings: 'ការកំណត់', builtin: 'ក្ដារចុចខ្មែរក្នុងកម្មវិធី',
@@ -51,7 +54,7 @@ const I18N = {
       <h6><i class="fa-solid fa-2 me-2"></i>ប្ដូរក្ដារចុចទៅជាភាសាខ្មែរ</h6>
       <p>នៅលើ Windows៖ <b>Settings → Time &amp; language → Language</b> → បន្ថែម <b>ខ្មែរ</b> រួចចុច <kbd>Win</kbd> + <kbd>Space</kbd> ដើម្បីប្ដូរ។ ប្រសិនបើមិនអាចដំឡើងបាន សូមបើក <b>ក្ដារចុចខ្មែរក្នុងកម្មវិធី</b> នៅក្នុងការកំណត់ <i class="fa-solid fa-gear"></i>។</p>
       <h6><i class="fa-solid fa-3 me-2"></i>វាយតាមការណែនាំ</h6>
-      <p>តួអក្សរដែលត្រូវវាយមានផ្ទៃពណ៌លឿង។ គ្រាប់ចុច និងម្រាមដៃដែលត្រូវប្រើនឹងភ្លឺលើក្ដារចុច និងរូបដៃ។ តួអក្សរត្រូវ = <span class="text-success fw-bold">ពណ៌បៃតង</span> តួអក្សរខុស = <span class="text-danger fw-bold">ពណ៌ក្រហម</span>។</p>
+      <p>តួអក្សរដែលត្រូវវាយមានផ្ទៃពណ៌លឿង។ គ្រាប់ចុច និងម្រាមដៃដែលត្រូវប្រើនឹងភ្លឺលើក្ដារចុច និងរូបដៃ។ តួអក្សរត្រូវ = <span class="text-success fw-bold">ពណ៌បៃតង</span> តួអក្សរខុស = <span class="text-danger fw-bold">ពណ៌ក្រហម</span>។ ពេលវាយខុស ចុច <kbd>Backspace</kbd> ដើម្បីលុប ហើយវាយម្ដងទៀត។</p>
       <h6><i class="fa-solid fa-4 me-2"></i>ការគណនា</h6>
       <p><b>តួ/នាទី</b> = ចំនួនតួអក្សរត្រូវក្នុងមួយនាទី។ <b>ពាក្យ/នាទី</b> = តួ/នាទី ÷ ៥ (ស្ដង់ដារអន្តរជាតិ)។ <b>ភាពត្រឹមត្រូវ</b> = តួត្រូវ ÷ ចុចសរុប។</p>
       <h6><i class="fa-solid fa-keyboard me-2"></i>គ្រាប់ចុចខ្លី</h6>
@@ -61,6 +64,9 @@ const I18N = {
     appTitle: 'Khmer Typing Tutor',
     schoolName: 'Southeast Asia Language School',
     welcome: 'Welcome', passedOf: 'lessons passed',
+    stopOnError: 'Stop on error',
+    stopOnErrorHelp: 'On = cannot move on until the right key is typed. Off = wrong characters stay red; press Backspace to delete and retype',
+    fixError: 'Wrong character!', pressBackspace: 'Press Backspace to delete the mistake, then type it again',
     practice: 'Practice', progress: 'Progress', lessons: 'Lessons',
     studentPh: 'Student name', guest: 'Guest',
     settings: 'Settings', builtin: 'Built-in Khmer keyboard',
@@ -106,7 +112,7 @@ const I18N = {
       <h6><i class="fa-solid fa-2 me-2"></i>Switch your keyboard to Khmer</h6>
       <p>On Windows: <b>Settings → Time &amp; language → Language</b> → add <b>Khmer</b>, then press <kbd>Win</kbd> + <kbd>Space</kbd> to switch. If you can’t install it, turn on the <b>Built-in Khmer keyboard</b> in settings <i class="fa-solid fa-gear"></i>.</p>
       <h6><i class="fa-solid fa-3 me-2"></i>Follow the guide</h6>
-      <p>The character to type has a yellow background. The key and the finger to use light up on the keyboard and the hands. Correct = <span class="text-success fw-bold">green</span>, incorrect = <span class="text-danger fw-bold">red</span>.</p>
+      <p>The character to type has a yellow background. The key and the finger to use light up on the keyboard and the hands. Correct = <span class="text-success fw-bold">green</span>, incorrect = <span class="text-danger fw-bold">red</span>. After a mistake, press <kbd>Backspace</kbd> to delete it and type again.</p>
       <h6><i class="fa-solid fa-4 me-2"></i>How scores are calculated</h6>
       <p><b>CPM</b> = correct characters per minute. <b>WPM</b> = CPM ÷ 5 (international standard). <b>Accuracy</b> = correct ÷ all keystrokes.</p>
       <h6><i class="fa-solid fa-keyboard me-2"></i>Shortcuts</h6>

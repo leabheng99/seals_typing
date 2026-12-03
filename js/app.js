@@ -14,7 +14,7 @@
   };
 
   const settings = Object.assign(
-    { lang: 'km', builtin: false, sound: false, showKeyboard: true, showHands: true, repeat: false, duration: 180, student: '', lastLesson: 'b1' },
+    { lang: 'km', builtin: false, stopOnError: false, sound: false, showKeyboard: true, showHands: true, repeat: false, duration: 180, student: '', lastLesson: 'b1' },
     store.get('ktt_settings', {})
   );
   const saveSettings = () => store.set('ktt_settings', settings);
@@ -54,6 +54,7 @@
     lesson: null, text: '', clusters: [], charCluster: [], pos: 0,
     status: 'idle', // idle | running | paused | finished
     correct: 0, incorrect: 0, clusterErr: new Set(), currentErr: false, lastWrong: null,
+    typed: [], wrongAt: new Set(), // Backspace mode: what was typed at each position, and which are wrong
     accMs: 0, resumeAt: 0, durationMs: 180000, samples: [], nextSample: 1, errSec: 0, missed: {}
   };
   const keyEls = {};
@@ -174,10 +175,12 @@
     const c = S.clusters[ci];
     if (!c) return;
     let cls = 'cl' + (c.space ? ' sp' : '');
-    if (c.end <= S.pos) cls += S.clusterErr.has(ci) ? ' done-err' : ' done';
+    let wrong = false;
+    for (let k = c.start; k < Math.min(c.end, S.pos); k++) if (S.wrongAt.has(k)) { wrong = true; break; }
+    if (c.end <= S.pos) cls += (settings.stopOnError ? S.clusterErr.has(ci) : wrong) ? ' done-err' : ' done';
     else if (c.start <= S.pos) {
       cls += ' current';
-      if (S.currentErr) cls += ' error';
+      if (S.currentErr || wrong) cls += ' error';
       else if (S.clusterErr.has(ci)) cls += ' had-err';
     }
     c.el.className = cls;
@@ -206,8 +209,20 @@
       let s = Math.max(0, S.pos - 70);
       const ci = S.charCluster[s];
       if (ci != null) s = S.clusters[ci].start;
-      const ok = document.createElement('span'); ok.className = 't-ok'; ok.textContent = S.text.slice(s, S.pos);
-      line.appendChild(ok);
+      // Group consecutive correct / wrong characters into spans.
+      let k = s;
+      while (k < S.pos) {
+        const bad = S.wrongAt.has(k);
+        let j = k;
+        while (j < S.pos && S.wrongAt.has(j) === bad) j++;
+        const sp = document.createElement('span');
+        sp.className = bad ? 't-bad' : 't-ok';
+        sp.textContent = bad
+          ? S.typed.slice(k, j).map(ch => (isSpaceChar(ch) ? '␣' : ch)).join('')
+          : S.text.slice(k, j);
+        line.appendChild(sp);
+        k = j;
+      }
       if (S.lastWrong) {
         const bad = document.createElement('span'); bad.className = 't-bad';
         bad.textContent = S.lastWrong === ' ' || S.lastWrong === '​' ? '␣' : dispChar(S.lastWrong);
@@ -241,8 +256,21 @@
   function updateGuide() {
     clearGuide();
     const panel = $('#guidePanel');
-    if (!S.text || S.pos >= S.text.length || S.status === 'finished') {
+    if (!S.text || S.status === 'finished' || (S.pos >= S.text.length && !S.wrongAt.size)) {
       panel.innerHTML = `<div class="gp-done"><i class="fa-solid fa-trophy"></i></div><div class="fw-bold">${esc(t('done'))}</div>`;
+      return;
+    }
+    // Wrong characters are waiting: guide the student to Backspace.
+    if (S.wrongAt.size) {
+      const toDelete = S.pos - Math.min(...S.wrongAt);
+      keyEls.Backspace && keyEls.Backspace.classList.add('target');
+      lightFinger('RP', false, '⌫');
+      panel.innerHTML = `
+        <div class="gp-title text-danger">${esc(t('fixError'))}</div>
+        <div class="gp-keys"><span class="kcap" style="--fc:${FINGERS.RP.color}"><b>⌫</b><small>Backspace</small></span>
+          <span class="badge rounded-pill text-bg-danger fs-6">×${num(toDelete)}</span></div>
+        <div class="gp-finger"><span><span class="dot" style="--fc:${FINGERS.RP.color}"></span>${esc(t('press'))} <b>${esc(fingerName('RP'))}</b></span>
+          <span class="sub">${esc(t('pressBackspace'))}</span></div>`;
       return;
     }
     const e = findKey(S.text, S.pos);
@@ -294,7 +322,9 @@
   function metrics() {
     const ms = elapsedMs();
     // While typing, wait 1s before showing speed to avoid wild spikes.
-    const cpm = ms > 0 && (ms >= 1000 || S.status === 'finished') ? S.correct / (ms / 60000) : 0;
+    // Speed counts characters that are correct in the text right now (deleted/wrong ones don't count).
+    const net = S.pos - S.wrongAt.size;
+    const cpm = ms > 0 && (ms >= 1000 || S.status === 'finished') ? net / (ms / 60000) : 0;
     const tot = S.correct + S.incorrect;
     return { ms, cpm, wpm: cpm / 5, acc: tot ? (S.correct / tot) * 100 : 100, tot };
   }
@@ -322,7 +352,7 @@
     $('#timerCard').classList.toggle('warn', S.status === 'running' && rem <= 10000);
   }
   function pushSample(sec) {
-    const cpm = sec > 0 ? S.correct / (sec / 60) : 0;
+    const cpm = sec > 0 ? (S.pos - S.wrongAt.size) / (sec / 60) : 0;
     S.samples.push({ t: sec, wpm: +(cpm / 5).toFixed(1), cpm: Math.round(cpm), errors: S.errSec });
     S.errSec = 0;
   }
@@ -345,6 +375,7 @@
     S.text = S.lesson.text;
     S.pos = 0; S.status = 'idle';
     S.correct = 0; S.incorrect = 0; S.clusterErr = new Set(); S.currentErr = false; S.lastWrong = null;
+    S.typed = []; S.wrongAt = new Set();
     S.accMs = 0; S.resumeAt = 0; S.samples = []; S.nextSample = 1; S.errSec = 0; S.missed = {};
     S.durationMs = Math.round(settings.duration * 1000);
     renderText();
@@ -411,19 +442,26 @@
 
     const ok = ch === target || (target === ' ' && isSpaceChar(ch));
     const oldCi = S.charCluster[S.pos];
+    const strict = settings.stopOnError;
     if (ok) {
-      S.correct++; S.pos++; S.currentErr = false; S.lastWrong = null;
+      S.correct++;
+      S.currentErr = false; S.lastWrong = null;
       sound('ok');
     } else {
       S.incorrect++; S.errSec++;
-      S.clusterErr.add(oldCi); S.currentErr = true; S.lastWrong = ch;
+      S.clusterErr.add(oldCi);
       S.missed[target] = (S.missed[target] || 0) + 1;
+      if (strict) { S.currentErr = true; S.lastWrong = ch; }
+      else S.wrongAt.add(S.pos);
       sound('err');
       const area = $('#typeArea');
       area.classList.remove('shake'); void area.offsetWidth; area.classList.add('shake');
     }
+    // Strict mode: only a correct key advances. Backspace mode: every key advances.
+    if (ok || !strict) { S.typed[S.pos] = ch; S.pos++; }
 
-    if (S.pos >= S.text.length && settings.repeat && S.status === 'running') appendRepeat();
+    const cleanEnd = S.pos >= S.text.length && !S.wrongAt.size;
+    if (cleanEnd && settings.repeat && S.status === 'running') appendRepeat();
 
     paintCluster(oldCi);
     const newCi = S.charCluster[S.pos];
@@ -433,7 +471,28 @@
       el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     }
     updateInputDisplay(); updateGuide(); updateStats(); scrollCurrent();
-    if (S.pos >= S.text.length) finish('complete');
+    // The lesson is complete only when the end is reached with no wrong characters left.
+    if (S.pos >= S.text.length && !S.wrongAt.size) finish('complete');
+  }
+
+  /* ---------------- Backspace: delete the last typed character ---------------- */
+  function handleBackspace() {
+    if (S.status !== 'running') return;
+    if (settings.stopOnError) {
+      if (!S.lastWrong) return;
+      S.lastWrong = null; S.currentErr = false;
+      paintCluster(S.charCluster[S.pos]);
+    } else {
+      if (S.pos === 0) return;
+      const oldCi = S.charCluster[S.pos];
+      S.pos--;
+      S.wrongAt.delete(S.pos);
+      S.typed.length = S.pos;
+      const newCi = S.charCluster[S.pos];
+      paintCluster(newCi);
+      if (oldCi !== newCi) paintCluster(oldCi);
+    }
+    updateInputDisplay(); updateGuide(); updateStats(); scrollCurrent();
   }
 
   function calcStars(acc, correct) {
@@ -457,7 +516,8 @@
       duration: Math.round(S.durationMs / 1000), time: Math.round(secs),
       wpm: +m.wpm.toFixed(1), cpm: Math.round(m.cpm), acc: +m.acc.toFixed(1),
       correct: S.correct, incorrect: S.incorrect, total: S.text.length,
-      progress: Math.round((S.pos / S.text.length) * 100), completed: S.pos >= S.text.length,
+      progress: Math.round(((S.pos - S.wrongAt.size) / S.text.length) * 100),
+      completed: S.pos >= S.text.length && !S.wrongAt.size,
       reason, stars: calcStars(m.acc, S.correct)
     };
     if (S.correct > 0) { history.push(rec); saveHistory(); }
@@ -813,7 +873,7 @@
   }
 
   function bindSettings() {
-    const map = { swBuiltin: 'builtin', swSound: 'sound', swKeyboard: 'showKeyboard', swHands: 'showHands', swRepeat: 'repeat' };
+    const map = { swBuiltin: 'builtin', swSound: 'sound', swKeyboard: 'showKeyboard', swHands: 'showHands', swRepeat: 'repeat', swStrict: 'stopOnError' };
     Object.entries(map).forEach(([id, key]) => {
       const el = $('#' + id);
       el.checked = !!settings[key];
@@ -822,6 +882,7 @@
         saveSettings();
         applyVisibility();
         if (key === 'builtin' && el.checked) $('#latinWarn').classList.add('d-none');
+        if (key === 'stopOnError' && S.lesson) resetTest();
       });
     });
   }
@@ -836,6 +897,14 @@
   }
   cap.addEventListener('input', e => { if (!e.isComposing) flushCapture(); });
   cap.addEventListener('compositionend', flushCapture);
+  // Touch keyboards may not send a Backspace keydown — catch the delete as a fallback.
+  let lastBackspaceAt = 0;
+  cap.addEventListener('beforeinput', e => {
+    if (e.inputType && e.inputType.startsWith('delete')) {
+      e.preventDefault();
+      if (performance.now() - lastBackspaceAt > 80) handleBackspace();
+    }
+  });
   cap.addEventListener('paste', e => e.preventDefault());
   cap.addEventListener('drop', e => e.preventDefault());
   cap.addEventListener('focus', () => { $('#typeArea').classList.add('focused'); $('#typeHint').classList.add('d-none'); updateInputDisplay(); });
@@ -859,6 +928,14 @@
 
     if (e.key === 'Escape') { e.preventDefault(); togglePause(); return; }
     if (S.status === 'paused' || S.status === 'finished') return;
+
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      lastBackspaceAt = performance.now();
+      if (!isCap) focusInput();
+      handleBackspace();
+      return;
+    }
 
     if (settings.builtin) {
       const altGr = e.getModifierState && (e.getModifierState('AltGraph') || (e.ctrlKey && e.altKey));
