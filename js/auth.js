@@ -137,6 +137,37 @@
     $('#loginError').classList.remove('d-none');
   }
 
+  /* ---------- Loading: button spinner + full-screen loading after success ---------- */
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function setBusy(on) {
+    const btn = $('#loginSubmit');
+    btn.classList.toggle('is-busy', on);
+    btn.disabled = on;
+    $('#loginUser').disabled = on;
+    $('#loginPass').disabled = on;
+  }
+  async function playLoading() {
+    const el = $('#appLoading'), step = $('#alStep'), bar = $('#alBar');
+    const k = reduceMotion() ? 0.35 : 1;
+    root.classList.add('app-is-loading');
+    bar.style.width = '0%';
+    el.classList.add('show');
+    step.textContent = t('loadStep1'); bar.style.width = '35%';
+    await wait(450 * k);
+    step.textContent = t('loadStep2'); bar.style.width = '75%';
+    unlock();                       // render the app underneath while the loader covers it
+    await wait(550 * k);
+    step.textContent = t('loadStep3'); bar.style.width = '100%';
+    el.classList.add('done');
+    await wait(450 * k);
+    el.classList.add('hide');       // fade out
+    await wait(400);
+    el.classList.remove('show', 'done', 'hide');
+    root.classList.remove('app-is-loading');
+    document.dispatchEvent(new CustomEvent('ktt:ready'));
+  }
+
   async function onSubmit(e) {
     e.preventDefault();
     if (Date.now() < lockedUntil) return;
@@ -144,17 +175,19 @@
     const pass = $('#loginPass').value;
     if (!user || !pass) { showError(t('loginEmpty')); return; }
 
-    const btn = $('#loginSubmit');
-    btn.disabled = true;
-    const ok = user === USERNAME && (await sha256(pass)) === PASSWORD_SHA256;
-    btn.disabled = false;
+    setBusy(true);
+    // short minimum so the "signing in..." state is visible and the check doesn't flash
+    const [hash] = await Promise.all([sha256(pass), wait(reduceMotion() ? 150 : 650)]);
+    const ok = user === USERNAME && hash === PASSWORD_SHA256;
 
     if (ok) {
       fails = 0;
       store.set($('#loginRemember').checked);
-      unlock();
+      await playLoading();
+      setBusy(false);
       return;
     }
+    setBusy(false);
     fails++;
     $('#loginPass').value = '';
     $('#loginPass').focus();

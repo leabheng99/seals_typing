@@ -1166,6 +1166,7 @@
 
   document.addEventListener('keydown', e => {
     if (!document.documentElement.classList.contains('authed')) return; // login screen is showing
+    if (document.documentElement.classList.contains('app-is-loading')) return; // loading screen is showing
     if (currentView !== 'practice') return;
     if (document.querySelector('.modal.show')) return;
     const tgt = e.target;
@@ -1258,6 +1259,7 @@
   $('#btnClear').addEventListener('click', clearHistory);
   // Login / logout (see auth.js)
   document.addEventListener('ktt:logout', () => { if (S.status === 'running') pauseTest(); });
+  document.addEventListener('ktt:ready', () => { scheduleFit(); if (currentView === 'practice') focusInput(); });
   document.addEventListener('ktt:login', () => { scheduleFit(); setTimeout(() => { scrollCurrent(); if (currentView === 'practice') focusInput(); }, 80); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.status === 'running') pauseTest(); });
 
