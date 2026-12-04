@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://leabheng99.github.io/seals_typing/sitemap.xml

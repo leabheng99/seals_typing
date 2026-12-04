@@ -897,7 +897,7 @@
     $$('[data-i18n-title]').forEach(el => (el.title = t(el.dataset.i18nTitle)));
     $('#helpBody').innerHTML = t('helpBody');
     $('#langToggle').textContent = lang === 'km' ? 'EN' : 'ខ្មែរ';
-    document.title = `${t('appTitle')} | ${t('schoolName')}`;
+    document.title = `SEALS Typing | ${t('appTitle')} - ${t('schoolName')}`;
     if (window.Chart) Chart.defaults.font.family = "'Noto Sans Khmer', 'Inter', sans-serif";
     buildKeyboard();
     renderLegend();
