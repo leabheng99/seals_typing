@@ -237,7 +237,14 @@
     line.innerHTML = '';
     if (S.pos === 0 && !S.lastWrong) {
       if (document.activeElement === cap) {
-        const ph = document.createElement('span'); ph.className = 't-ph'; ph.textContent = t('startTyping');
+        const ph = document.createElement('span'); ph.className = 't-ph';
+        const e0 = S.text ? findKey(S.text, 0, typingLang()) : null;
+        if (e0 && S.status === 'idle') {
+          const key = (e0.mod === 's' ? 'Shift + ' : e0.mod === 'g' ? 'AltGr + ' : '') +
+            (e0.code === 'Space' ? 'Space' : KEYS()[e0.code].l.toUpperCase());
+          ph.innerHTML = esc(t('typeToStart')).replace('{k}',
+            `<span class="ph-key">${esc(e0.code === 'Space' ? '␣' : dispChar(e0.str))}<small>${esc(key)}</small></span>`);
+        } else ph.textContent = t('startTyping');
         line.appendChild(ph);
       }
     } else {
@@ -452,6 +459,21 @@
     $$('#durationGroup button').forEach(b => (b.disabled = lock));
     $('#customMin').disabled = lock; $('#customApply').disabled = lock;
     $('#pauseOverlay').classList.toggle('d-none', st !== 'paused');
+    const chip = $('#statusChip');
+    if (chip) {
+      const map = { idle: ['statusIdle', 'fa-circle-play'], running: ['statusRunning', 'fa-keyboard'], paused: ['statusPaused', 'fa-pause'], finished: ['statusFinished', 'fa-flag-checkered'] };
+      const [key, icon] = map[st];
+      chip.className = 'status-chip st-' + st;
+      chip.innerHTML = `<i class="fa-solid ${icon}"></i>${esc(t(key))}`;
+    }
+    $('#typeDone').classList.toggle('d-none', st !== 'finished');
+    $('#typeArea').classList.toggle('is-done', st === 'finished');
+  }
+  function nextLesson() {
+    const list = lessonsFor();
+    const i = list.findIndex(l => l.id === S.lesson.id);
+    loadLesson(list[(i + 1) % list.length].id);
+    setTimeout(focusInput, 350);
   }
   function focusInput() { try { cap.focus({ preventScroll: true }); } catch (e) { cap.focus(); } }
 
@@ -563,6 +585,7 @@
     clearGuide();
     updateButtons(); updateTimer(); updateStats(); updateGuide();
     renderLessonList();
+    S.lastRec = rec;
     showResults(rec);
   }
 
@@ -658,11 +681,18 @@
     $('#welcomeSub').textContent = `${num(passed)}/${num(all.length)} ${t('passedOf')}`;
   }
 
+  let lessonQuery = '';
+  const lessonMatches = l => {
+    const q = lessonQuery.trim().toLowerCase();
+    return !q || [l.title.km, l.title.en, l.desc.km, l.desc.en, l.text].some(x => x.toLowerCase().includes(q));
+  };
   function renderLessonList() {
     renderWelcome();
     const list = $('#lessonList');
     list.innerHTML = '';
+    let shown = 0;
     LEVELS.forEach(lv => {
+      if (lessonQuery.trim() && !lessonsFor().some(l => l.level === lv.id && lessonMatches(l))) return;
       const lessons = lessonsFor().filter(l => l.level === lv.id);
       const done = lessons.filter(l => { const b = bestFor(l.id); return b && b.stars > 0; }).length;
       const sec = document.createElement('div');
@@ -678,6 +708,8 @@
       const items = document.createElement('div');
       items.className = 'lesson-items';
       lessons.forEach((l, i) => {
+        if (!lessonMatches(l)) return;
+        shown++;
         const b = bestFor(l.id);
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -693,6 +725,7 @@
       sec.appendChild(items);
       list.appendChild(sec);
     });
+    if (lessonQuery.trim() && !shown) list.innerHTML = `<div class="lesson-empty"><i class="fa-regular fa-face-frown"></i>${esc(t('noLessonFound'))}</div>`;
   }
 
   function closeSidebar() {
@@ -868,8 +901,13 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  function clearHistory() {
-    if (!history.length || !confirm(t('confirmClear'))) return;
+  async function clearHistory() {
+    if (!history.length) return;
+    const ok = await kttConfirm({
+      title: t('clearHistory'), text: t('confirmClear'), ok: t('clearHistory'),
+      icon: 'fa-trash-can', tone: 'danger'
+    });
+    if (!ok) return;
     const f = $('#filterStudent').value || '__all';
     history = f === '__all' ? [] : history.filter(h => 'u:' + h.student !== f);
     saveHistory();
@@ -891,6 +929,7 @@
   }
 
   function applyLang() {
+    tooltips.forEach(tt => tt.dispose()); tooltips = [];
     document.documentElement.lang = lang;
     $$('[data-i18n]').forEach(el => (el.textContent = t(el.dataset.i18n)));
     $$('[data-i18n-ph]').forEach(el => (el.placeholder = t(el.dataset.i18nPh)));
@@ -910,6 +949,7 @@
     $('#footerLessonCount').textContent = num(ALL_LESSONS.length);
     builtFor = typingLang();
     applyTypingLang();
+    setTimeout(initTooltips, 0);
     if ($('#textScaleVal')) $('#textScaleVal').textContent = num(Math.round((settings.textScale || 1) * 100)) + '%';
     scheduleFit();
   }
@@ -1002,6 +1042,45 @@
     focusInput();
   }
 
+  /* ---------------- Confirm dialog (replaces the browser's confirm()) ----------------
+     kttConfirm({ title, text, ok, cancel, icon, tone, who }) → Promise<boolean> */
+  const confirmEl = $('#confirmModal');
+  const confirmModal = new bootstrap.Modal(confirmEl);
+  function kttConfirm(opts) {
+    const o = Object.assign({ cancel: t('cancel'), ok: 'OK', icon: 'fa-circle-question', tone: 'danger' }, opts);
+    return new Promise(resolve => {
+      let result = false;
+      $('#confirmTitle').textContent = o.title || '';
+      $('#confirmText').textContent = o.text || '';
+      $('#confirmCancel').textContent = o.cancel;
+      $('#confirmOk').innerHTML = `<i class="fa-solid ${o.okIcon || o.icon} me-2"></i>${esc(o.ok)}`;
+      $('#confirmOk').className = 'btn ' + (o.tone === 'danger' ? 'btn-danger' : 'btn-primary');
+      $('#confirmIcon').className = 'confirm-icon tone-' + o.tone;
+      $('#confirmIcon').innerHTML = `<i class="fa-solid ${o.icon}"></i>`;
+      const who = $('#confirmWho');
+      who.classList.toggle('d-none', !o.who);
+      if (o.who) { $('#confirmWhoName').textContent = o.who.name; $('#confirmWhoSub').textContent = o.who.sub || ''; }
+      $('#confirmOk').onclick = () => { result = true; confirmModal.hide(); };
+      confirmEl.addEventListener('shown.bs.modal', () => $('#confirmCancel').focus(), { once: true });
+      confirmEl.addEventListener('hidden.bs.modal', () => resolve(result), { once: true });
+      confirmModal.show();
+    });
+  }
+  window.kttConfirm = kttConfirm;
+  window.kttStudentLabel = () => studentLabel(studentKey());
+
+  /* ---------------- Tooltips for icon-only buttons ---------------- */
+  let tooltips = [];
+  function initTooltips() {
+    tooltips.forEach(tt => tt.dispose());
+    tooltips = [];
+    if (!window.bootstrap || !bootstrap.Tooltip || matchMedia('(hover: none)').matches) return;
+    $$('.app-nav [title], .control-card [title], .text-size [title], #btnSidebarClose[title]').forEach(el => {
+      if (!el.getAttribute('title')) return;
+      tooltips.push(new bootstrap.Tooltip(el, { trigger: 'hover', placement: 'bottom', container: 'body' }));
+    });
+  }
+
   /* ---------------- Full screen ---------------- */
   const rootEl = document.documentElement;
   const fsSupported = !!(rootEl.requestFullscreen || rootEl.webkitRequestFullscreen);
@@ -1028,6 +1107,7 @@
   }
   function onFsChange() {
     updateFsButton();
+    initTooltips();
     scheduleFit();
     setTimeout(() => { scrollCurrent(); if (currentView === 'practice') focusInput(); }, 150);
   }
@@ -1097,6 +1177,8 @@
     flashKey(e.code, 'pressed');
 
     if (e.key === 'Escape') { e.preventDefault(); togglePause(); return; }
+    if (e.key === 'Tab' && isCap && !e.shiftKey && S.status !== 'idle') { e.preventDefault(); resetTest(); focusInput(); return; }
+    if (e.key === 'Enter' && S.status === 'finished' && (isCap || tgt === document.body)) { e.preventDefault(); resetTest(); focusInput(); return; }
     if (S.status === 'paused' || S.status === 'finished') return;
 
     if (e.key === 'Backspace') {
@@ -1154,13 +1236,13 @@
     focusInput();
   });
   $('#btnRetry').addEventListener('click', () => { resultModal.hide(); resetTest(); setTimeout(focusInput, 350); });
-  $('#btnNext').addEventListener('click', () => {
-    resultModal.hide();
-    const list = lessonsFor();
-    const i = list.findIndex(l => l.id === S.lesson.id);
-    loadLesson(list[(i + 1) % list.length].id);
-    setTimeout(focusInput, 350);
-  });
+  $('#btnNext').addEventListener('click', () => { resultModal.hide(); nextLesson(); });
+  $('#doneRetry').addEventListener('click', () => { resetTest(); focusInput(); });
+  $('#doneNext').addEventListener('click', nextLesson);
+  $('#doneResults').addEventListener('click', () => { if (S.lastRec) showResults(S.lastRec); });
+  $('#lessonSearch').addEventListener('input', e => { lessonQuery = e.target.value; renderLessonList(); });
+  // After closing the results, put the cursor back so Enter / Tab work right away.
+  $('#resultModal').addEventListener('hidden.bs.modal', () => { if (currentView === 'practice') focusInput(); });
   $$('.app-tabs .nav-link').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
   $('#langToggle').addEventListener('click', () => {
     lang = lang === 'km' ? 'en' : 'km';

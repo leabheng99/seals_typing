@@ -868,3 +868,102 @@ html.authed .login-screen { display: none; }
 .login-about { max-width: 430px; text-align: center; margin-top: 1.1rem; color: #52627a; }
 .login-about h1 { font-size: .95rem; font-weight: 700; color: var(--primary-2); margin: 0 0 .3rem; }
 .login-about p { font-size: .8rem; line-height: 1.7; margin: 0; }
+
+/* ---------------- Sign-out button (header) ---------------- */
+.btn-logout {
+  height: 38px; min-width: 38px; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; padding: 0 .7rem;
+  border-radius: 11px; border: 1px solid #f3c4c6; background: #fdecec; color: var(--accent); font-weight: 600; font-size: .85rem;
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+.btn-logout:hover, .btn-logout:focus-visible { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(215, 25, 32, .3); }
+
+/* ---------------- Confirm dialog ---------------- */
+.confirm-dialog { max-width: 400px; }
+.confirm-modal {
+  border: 0; border-radius: 20px; padding: 2rem 1.75rem 1.5rem; text-align: center; overflow: hidden;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+}
+.confirm-modal::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+.confirm-icon {
+  width: 72px; height: 72px; margin: 0 auto 1rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.7rem;
+  background: #fdecec; color: var(--accent); box-shadow: 0 0 0 8px rgba(215, 25, 32, .07);
+  animation: confirmPop .35s ease-out;
+}
+.confirm-icon.tone-primary { background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 8px rgba(21, 101, 192, .08); }
+@keyframes confirmPop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+.confirm-title { font-weight: 800; color: #0f172a; font-size: 1.25rem; margin: 0 0 .45rem; }
+.confirm-text { color: #52627a; font-size: .93rem; line-height: 1.7; margin: 0 0 1.1rem; }
+.confirm-who {
+  display: flex; align-items: center; gap: .7rem; text-align: left; padding: .6rem .75rem; margin: 0 0 1.25rem;
+  border-radius: 14px; background: var(--primary-soft); border: 1px solid #cfe0f5;
+}
+.confirm-who img { width: 40px; height: 40px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(11, 61, 145, .2); }
+.confirm-who strong { display: block; color: var(--primary-2); font-size: .95rem; }
+.confirm-who small { display: block; color: var(--muted); font-size: .76rem; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+.confirm-actions .btn { height: 46px; border-radius: 12px; font-weight: 700; }
+.confirm-actions .btn-light { background: #f1f5f9; border-color: #e2e8f0; color: #334155; }
+.confirm-actions .btn-light:hover { background: #e2e8f0; }
+.confirm-actions .btn-danger { background: linear-gradient(135deg, #e5484d, var(--accent)); border: 0; box-shadow: 0 8px 18px rgba(215, 25, 32, .28); }
+.confirm-actions .btn-danger:hover { filter: brightness(1.06); }
+.modal-backdrop.show { opacity: .45; }
+
+/* ==========================================================
+   Usability pass
+   ========================================================== */
+/* Status chip next to the lesson title */
+.lesson-title { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.lesson-title > #lessonTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-chip {
+  flex: none; display: inline-flex; align-items: center; gap: .35rem; padding: .18rem .6rem; border-radius: 99px;
+  font-size: .74rem; font-weight: 700; line-height: 1.4; border: 1px solid transparent;
+}
+.status-chip.st-idle { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+.status-chip.st-running { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.status-chip.st-running i { animation: blink 1.2s steps(1) infinite; }
+.status-chip.st-paused { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.status-chip.st-finished { background: #fdecec; color: var(--accent); border-color: #f3c4c6; }
+
+/* "Type [ស] to start" placeholder */
+.typed-line .t-ph { display: inline-flex; align-items: center; gap: .45rem; font-size: 1rem; color: #52627a; }
+.ph-key {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .05rem .5rem; border-radius: 8px; line-height: 1.6;
+  background: var(--cur); color: #0f172a; font-weight: 700; font-size: 1.15rem; box-shadow: 0 2px 0 #d97706;
+}
+.ph-key small { font-family: 'Inter', sans-serif; font-size: .68rem; font-weight: 700; color: #92400e; }
+
+/* Shortcut hints at the right of the typing area */
+.type-keys {
+  position: absolute; right: .8rem; top: 50%; transform: translateY(-50%); display: none; align-items: center; gap: .3rem;
+  font-size: .7rem; color: #64748b; pointer-events: none; z-index: 1;
+}
+.type-keys kbd { background: #fff; color: #334155; border: 1px solid #cbd5e1; border-bottom-width: 2px; font-size: .66rem; padding: .05rem .35rem; border-radius: 5px; margin-left: .35rem; }
+@media (min-width: 1200px) {
+  .type-keys { display: flex; }
+  .type-area { padding-right: 15rem; }
+}
+.type-area.is-done .type-keys, .type-area.is-done .typed-line, .type-area.is-done .type-hint { visibility: hidden; }
+
+/* Finished: what next? */
+.type-done {
+  position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .3rem .9rem; background: linear-gradient(90deg, #f0fdf4, #fff); border-radius: 12px;
+}
+.td-msg { display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; color: #166534; font-size: .95rem; min-width: 0; }
+.td-msg i { color: #16a34a; }
+.td-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.td-actions .btn { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; border-radius: 9px; }
+.td-actions kbd { font-size: .62rem; padding: .05rem .3rem; background: rgba(21, 101, 192, .12); color: inherit; border-radius: 4px; }
+.td-actions .btn-outline-primary:hover kbd { background: rgba(255, 255, 255, .25); }
+@media (max-width: 767.98px) { .td-msg span { display: none; } }
+
+/* Lesson search */
+.lesson-search { position: relative; margin: -.2rem 0 .8rem; }
+.lesson-search i { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: .85rem; pointer-events: none; }
+.lesson-search .form-control { height: 38px; border-radius: 10px; padding-left: 2.1rem; font-size: .88rem; background: #f8fafc; border-color: #e2e8f0; }
+.lesson-search .form-control:focus { background: #fff; }
+.lesson-empty { text-align: center; color: var(--muted); font-size: .88rem; padding: 1.5rem .5rem; }
+.lesson-empty i { display: block; font-size: 1.6rem; color: #cbd5e1; margin-bottom: .4rem; }
+
+/* Tooltips */
+.tooltip { --bs-tooltip-bg: #0f172a; --bs-tooltip-font-size: .78rem; font-family: var(--font); }

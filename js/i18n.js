@@ -15,7 +15,13 @@ const I18N = {
     loginWrong: 'ឈ្មោះអ្នកប្រើ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។ អាចសាកបាន {n} ដងទៀត។',
     loginEmpty: 'សូមបញ្ចូលឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់។',
     loginLocked: 'ព្យាយាមខុសច្រើនដងពេក។ សូមរង់ចាំ {s} វិនាទី។',
-    logout: 'ចាកចេញ', logoutConfirm: 'តើអ្នកពិតជាចង់ចាកចេញមែនទេ?',
+    statusIdle: 'រួចរាល់', statusRunning: 'កំពុងវាយ', statusPaused: 'បានផ្អាក', statusFinished: 'បញ្ចប់',
+    typeToStart: 'វាយ {k} ដើម្បីចាប់ផ្ដើម', doneMsg: 'បញ្ចប់ហើយ! តើចង់ធ្វើអ្វីបន្ត?', viewResults: 'មើលលទ្ធផល',
+    searchLessons: 'ស្វែងរកមេរៀន...', noLessonFound: 'រកមិនឃើញមេរៀនទេ',
+    kPause: 'ផ្អាក', kRestart: 'ចាប់ផ្ដើមឡើងវិញ', switchLang: 'ប្ដូរភាសាផ្ទាំងកម្មវិធី (ខ្មែរ / English)', restartTip: 'ចាប់ផ្ដើមឡើងវិញ (Tab)',
+    logout: 'ចាកចេញ', logoutTitle: 'ចាកចេញពីគណនី?', cancel: 'បោះបង់',
+    logoutConfirm: 'តើអ្នកពិតជាចង់ចាកចេញមែនទេ? ការហាត់ដែលកំពុងដំណើរការនឹងត្រូវផ្អាក។',
+    signedOut: 'អ្នកបានចាកចេញដោយជោគជ័យ។ សូមអរគុណ!',
     loginFeat1: 'ហាត់វាយអក្សរខ្មែរ និង English', loginFeat2: 'មេរៀនពីកម្រិតដំបូង ដល់កម្រិតខ្ពស់', loginFeat3: 'ការណែនាំម្រាមដៃ និងតាមដានវឌ្ឍនភាព',
     toggleLessons: 'បិទ/បើក បញ្ជីមេរៀន', textSmaller: 'បង្រួមអក្សរ', textLarger: 'ពង្រីកអក្សរ', hideLessons: 'លាក់បញ្ជីមេរៀន',
     developedBy: 'អភិវឌ្ឍដោយ', devRole: 'អ្នកអភិវឌ្ឍកម្មវិធី',
@@ -74,7 +80,7 @@ const I18N = {
       <h6><i class="fa-solid fa-4 me-2"></i>ការគណនា</h6>
       <p><b>តួ/នាទី</b> = ចំនួនតួអក្សរត្រូវក្នុងមួយនាទី។ <b>ពាក្យ/នាទី</b> = តួ/នាទី ÷ ៥ (ស្ដង់ដារអន្តរជាតិ)។ <b>ភាពត្រឹមត្រូវ</b> = តួត្រូវ ÷ ចុចសរុប។</p>
       <h6><i class="fa-solid fa-keyboard me-2"></i>គ្រាប់ចុចខ្លី</h6>
-      <p><kbd>Esc</kbd> ផ្អាក/បន្ត · Space នៅលើក្ដារចុចខ្មែរ Windows បញ្ចេញ «ដកឃ្លាមើលមិនឃើញ» ដែលកម្មវិធីទទួលស្គាល់ថាត្រឹមត្រូវ។</p>`
+      <p><kbd>Esc</kbd> ផ្អាក/បន្ត · <kbd>Tab</kbd> ចាប់ផ្ដើមឡើងវិញ · <kbd>Enter</kbd> ហាត់ម្ដងទៀត (ពេលបញ្ចប់) · Space នៅលើក្ដារចុចខ្មែរ Windows បញ្ចេញ «ដកឃ្លាមើលមិនឃើញ» ដែលកម្មវិធីទទួលស្គាល់ថាត្រឹមត្រូវ។</p>`
   },
   en: {
     appTitle: 'Khmer Typing Tutor',
@@ -89,7 +95,13 @@ const I18N = {
     loginWrong: 'Incorrect username or password. {n} tries left.',
     loginEmpty: 'Please enter your username and password.',
     loginLocked: 'Too many failed attempts. Please wait {s} seconds.',
-    logout: 'Sign out', logoutConfirm: 'Do you really want to sign out?',
+    statusIdle: 'Ready', statusRunning: 'Typing', statusPaused: 'Paused', statusFinished: 'Finished',
+    typeToStart: 'Type {k} to start', doneMsg: 'Finished! What next?', viewResults: 'View results',
+    searchLessons: 'Search lessons...', noLessonFound: 'No lessons found',
+    kPause: 'pause', kRestart: 'restart', switchLang: 'Switch interface language (Khmer / English)', restartTip: 'Restart (Tab)',
+    logout: 'Sign out', logoutTitle: 'Sign out of your account?', cancel: 'Cancel',
+    logoutConfirm: 'Do you really want to sign out? Any practice in progress will be paused.',
+    signedOut: 'You have signed out successfully. Thank you!',
     loginFeat1: 'Practise Khmer and English typing', loginFeat2: 'Lessons from beginner to advanced', loginFeat3: 'Finger guidance and progress tracking',
     toggleLessons: 'Show / hide lessons', textSmaller: 'Smaller text', textLarger: 'Larger text', hideLessons: 'Hide lessons',
     developedBy: 'Developed by', devRole: 'Application developer',
@@ -148,6 +160,6 @@ const I18N = {
       <h6><i class="fa-solid fa-4 me-2"></i>How scores are calculated</h6>
       <p><b>CPM</b> = correct characters per minute. <b>WPM</b> = CPM ÷ 5 (international standard). <b>Accuracy</b> = correct ÷ all keystrokes.</p>
       <h6><i class="fa-solid fa-keyboard me-2"></i>Shortcuts</h6>
-      <p><kbd>Esc</kbd> pause/resume · On the Windows Khmer keyboard, Space types an invisible zero-width space; the tutor accepts it as a space.</p>`
+      <p><kbd>Esc</kbd> pause/resume · <kbd>Tab</kbd> restart · <kbd>Enter</kbd> try again (when finished) · On the Windows Khmer keyboard, Space types an invisible zero-width space; the tutor accepts it as a space.</p>`
   }
 };

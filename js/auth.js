@@ -185,7 +185,23 @@
       $('#loginErrorText').textContent = t('forgotInfo');
       el.classList.remove('d-none');
     });
-    $('#btnLogout').addEventListener('click', () => { if (confirm(t('logoutConfirm'))) lock(); });
+    $('#btnLogout').addEventListener('click', async () => {
+      const ok = window.kttConfirm
+        ? await window.kttConfirm({
+            title: t('logoutTitle'), text: t('logoutConfirm'), ok: t('logout'), cancel: t('cancel'),
+            icon: 'fa-right-from-bracket', tone: 'danger',
+            who: { name: (window.kttStudentLabel && window.kttStudentLabel()) || 'SEALS', sub: t('schoolName') }
+          })
+        : confirm(t('logoutConfirm'));
+      if (!ok) return;
+      lock();
+      // friendly confirmation on the login screen
+      const el = $('#loginError');
+      el.classList.add('info');
+      $('#loginError i').className = 'fa-solid fa-circle-check';
+      $('#loginErrorText').textContent = t('signedOut');
+      el.classList.remove('d-none');
+    });
     if (!root.classList.contains('authed')) setTimeout(() => $('#loginUser').focus(), 100);
   }
 

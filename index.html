@@ -11,7 +11,7 @@
   <meta name="author" content="Southeast Asia Language School (SEALS)">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#1565c0">
-  <link rel="canonical" href="https://leabheng99.github.io/seals_typing/">
+  <link rel="canonical" href="https://sealstyping.vercel.app/">
   <!-- Google Search Console: paste your verification tag on the next line, e.g.
        <meta name="google-site-verification" content="XXXXXXXXXXXX"> -->
 
@@ -20,8 +20,8 @@
   <meta property="og:site_name" content="SEALS Typing">
   <meta property="og:title" content="SEALS Typing – កម្មវិធីបង្រៀនវាយអក្សរខ្មែរ | Southeast Asia Language School">
   <meta property="og:description" content="រៀនវាយអក្សរខ្មែរ និងអង់គ្លេស ជាមួយសាលាភាសាអាស៊ីអាគ្នេយ៍ (SEALS)។ Khmer & English typing lessons with finger guidance.">
-  <meta property="og:url" content="https://leabheng99.github.io/seals_typing/">
-  <meta property="og:image" content="https://leabheng99.github.io/seals_typing/assets/og-image.png">
+  <meta property="og:url" content="https://sealstyping.vercel.app/">
+  <meta property="og:image" content="https://sealstyping.vercel.app/assets/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="km_KH">
@@ -35,24 +35,24 @@
     "@graph": [
       {
         "@type": "EducationalOrganization",
-        "@id": "https://leabheng99.github.io/seals_typing/#school",
+        "@id": "https://sealstyping.vercel.app/#school",
         "name": "Southeast Asia Language School",
         "alternateName": ["SEALS", "សាលាភាសាអាស៊ីអាគ្នេយ៍"],
-        "url": "https://leabheng99.github.io/seals_typing/",
-        "logo": "https://leabheng99.github.io/seals_typing/assets/logo.png"
+        "url": "https://sealstyping.vercel.app/",
+        "logo": "https://sealstyping.vercel.app/assets/logo.png"
       },
       {
         "@type": "WebApplication",
         "name": "SEALS Typing – Khmer Typing Tutor",
         "alternateName": "កម្មវិធីបង្រៀនវាយអក្សរខ្មែរ",
-        "url": "https://leabheng99.github.io/seals_typing/",
+        "url": "https://sealstyping.vercel.app/",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Any (web browser)",
         "inLanguage": ["km", "en"],
-        "image": "https://leabheng99.github.io/seals_typing/assets/og-image.png",
+        "image": "https://sealstyping.vercel.app/assets/og-image.png",
         "description": "Khmer and English typing tutor with graded lessons, finger guidance and progress tracking, by Southeast Asia Language School (SEALS).",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "publisher": { "@id": "https://leabheng99.github.io/seals_typing/#school" }
+        "publisher": { "@id": "https://sealstyping.vercel.app/#school" }
       }
     ]
   }
@@ -172,8 +172,8 @@
         <i class="fa-solid fa-expand"></i><span id="fsLabel" class="d-none d-xl-inline"></span>
       </button>
       <button class="btn btn-icon" data-bs-toggle="modal" data-bs-target="#helpModal" aria-label="Help" data-i18n-title="help"><i class="fa-regular fa-circle-question"></i></button>
-      <button id="langToggle" class="btn btn-lang" type="button"></button>
-      <button id="btnLogout" class="btn btn-icon" type="button" data-i18n-title="logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+      <button id="langToggle" class="btn btn-lang" type="button" data-i18n-title="switchLang"></button>
+      <button id="btnLogout" class="btn btn-logout" type="button" data-i18n-title="logout"><i class="fa-solid fa-right-from-bracket"></i><span class="d-none d-xxl-inline" data-i18n="logout"></span></button>
     </div>
   </div>
 </nav>
@@ -209,6 +209,10 @@
                   <i class="fa-solid fa-angles-left"></i>
                 </button>
               </div>
+              <div class="lesson-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input id="lessonSearch" type="search" class="form-control" autocomplete="off" data-i18n-ph="searchLessons">
+              </div>
               <div id="lessonList"></div>
               <button type="button" class="dev-credit" data-bs-toggle="modal" data-bs-target="#aboutModal">
                 <img src="assets/developer.jpg" alt="Developer" class="dev-avatar">
@@ -232,7 +236,7 @@
             <div class="lesson-head me-auto">
               <span id="lessonLevelBadge" class="level-badge"></span>
               <div class="min-w-0">
-                <h1 id="lessonTitle" class="lesson-title"></h1>
+                <h1 class="lesson-title"><span id="lessonTitle"></span><span id="statusChip" class="status-chip"></span></h1>
                 <div id="lessonDesc" class="lesson-desc"></div>
               </div>
             </div>
@@ -251,7 +255,7 @@
               <button id="btnStart" class="btn btn-success"><i class="fa-solid fa-play"></i><span data-i18n="start"></span></button>
               <button id="btnPause" class="btn btn-warning d-none"><i class="fa-solid fa-pause"></i><span data-i18n="pause"></span></button>
               <button id="btnResume" class="btn btn-primary d-none"><i class="fa-solid fa-play"></i><span data-i18n="resume"></span></button>
-              <button id="btnRestart" class="btn btn-outline-secondary"><i class="fa-solid fa-rotate-right"></i><span data-i18n="restart"></span></button>
+              <button id="btnRestart" class="btn btn-outline-secondary" data-i18n-title="restartTip"><i class="fa-solid fa-rotate-right"></i><span data-i18n="restart"></span></button>
             </div>
           </div>
         </div>
@@ -289,6 +293,15 @@
                   <span class="type-tag"><i class="fa-solid fa-i-cursor"></i><span data-i18n="typingArea"></span></span>
                   <div id="typedLine" class="typed-line" lang="km"></div>
                   <div id="typeHint" class="type-hint"><i class="fa-regular fa-hand-pointer"></i><span data-i18n="typeHere"></span></div>
+                  <span class="type-keys"><kbd>Esc</kbd><span data-i18n="kPause"></span><kbd>Tab</kbd><span data-i18n="kRestart"></span></span>
+                  <div id="typeDone" class="type-done d-none">
+                    <span class="td-msg"><i class="fa-solid fa-flag-checkered"></i><span data-i18n="doneMsg"></span></span>
+                    <span class="td-actions">
+                      <button type="button" id="doneRetry" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-rotate-right"></i><span data-i18n="retry"></span> <kbd>Enter</kbd></button>
+                      <button type="button" id="doneNext" class="btn btn-sm btn-primary"><span data-i18n="nextLesson"></span><i class="fa-solid fa-arrow-right"></i></button>
+                      <button type="button" id="doneResults" class="btn btn-sm btn-light"><i class="fa-solid fa-chart-simple"></i><span data-i18n="viewResults"></span></button>
+                    </span>
+                  </div>
                   <textarea id="typeCapture" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing input" lang="km"></textarea>
                 </div>
                 <div id="latinWarn" class="latin-warn d-none">
@@ -483,6 +496,25 @@
         <button class="btn btn-light" data-bs-dismiss="modal"><span data-i18n="close"></span></button>
         <button class="btn btn-outline-primary" id="btnRetry"><i class="fa-solid fa-rotate-right me-1"></i><span data-i18n="retry"></span></button>
         <button class="btn btn-primary" id="btnNext"><span data-i18n="nextLesson"></span><i class="fa-solid fa-arrow-right ms-1"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CONFIRM MODAL (sign out, clear history) ================= -->
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true" aria-labelledby="confirmTitle">
+  <div class="modal-dialog modal-dialog-centered confirm-dialog">
+    <div class="modal-content confirm-modal">
+      <div class="confirm-icon" id="confirmIcon"><i class="fa-solid fa-right-from-bracket"></i></div>
+      <h5 class="confirm-title" id="confirmTitle"></h5>
+      <p class="confirm-text" id="confirmText"></p>
+      <div class="confirm-who d-none" id="confirmWho">
+        <img src="assets/logo.png" alt="">
+        <div><strong id="confirmWhoName"></strong><small id="confirmWhoSub"></small></div>
+      </div>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal" id="confirmCancel"></button>
+        <button type="button" class="btn btn-danger" id="confirmOk"></button>
       </div>
     </div>
   </div>
