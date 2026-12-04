@@ -11,8 +11,54 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
   <link href="css/style.css" rel="stylesheet">
   <link rel="icon" type="image/png" href="assets/favicon.png">
+  <script>
+    // Show the app right away if already signed in (avoids a flash of the login screen).
+    try { if (sessionStorage.getItem('ktt_auth') === '1' || localStorage.getItem('ktt_auth') === '1') document.documentElement.classList.add('authed'); } catch (e) {}
+  </script>
 </head>
 <body>
+
+<!-- ================= LOGIN ================= -->
+<section id="loginScreen" class="login-screen" aria-label="Login">
+  <button type="button" id="loginLang" class="login-lang"><i class="fa-solid fa-language"></i><span>ខ្មែរ / EN</span></button>
+  <div class="login-card">
+    <div class="login-head">
+      <img src="assets/logo-wide.png" alt="Southeast Asia Language School">
+    </div>
+    <form id="loginForm" class="login-body" autocomplete="off" novalidate>
+      <p class="login-msg"><span data-i18n="loginMsg"></span> <strong>SEALS</strong></p>
+
+      <div class="input-group">
+        <input id="loginUser" type="text" class="form-control" autocomplete="username" autocapitalize="off" spellcheck="false" data-i18n-ph="username" aria-label="Username">
+        <span class="input-group-text"><i class="fa-solid fa-user"></i></span>
+      </div>
+
+      <div class="input-group">
+        <input id="loginPass" type="password" class="form-control" autocomplete="current-password" data-i18n-ph="password" aria-label="Password">
+        <button type="button" id="loginTogglePass" class="login-eye" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>
+        <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+      </div>
+
+      <div class="form-check login-remember">
+        <input class="form-check-input" type="checkbox" id="loginRemember">
+        <label class="form-check-label" for="loginRemember" data-i18n="remember"></label>
+      </div>
+
+      <div id="loginError" class="login-error d-none" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span id="loginErrorText"></span></div>
+
+      <div class="login-actions">
+        <a href="#" id="loginForgot" class="login-forgot" data-i18n="forgotPassword"></a>
+        <button type="submit" id="loginSubmit" class="btn btn-primary login-submit" data-i18n="loginBtn"></button>
+      </div>
+
+      <hr class="login-sep">
+      <div class="login-copy">
+        <strong>Copyright © 2026 <span class="brand-link">SEALS</span>.</strong><br>
+        <span data-i18n="allRights"></span>
+      </div>
+    </form>
+  </div>
+</section>
 
 <!-- ================= NAVBAR ================= -->
 <nav class="navbar app-nav sticky-top">
@@ -70,6 +116,7 @@
       </button>
       <button class="btn btn-icon" data-bs-toggle="modal" data-bs-target="#helpModal" aria-label="Help" data-i18n-title="help"><i class="fa-regular fa-circle-question"></i></button>
       <button id="langToggle" class="btn btn-lang" type="button"></button>
+      <button id="btnLogout" class="btn btn-icon" type="button" data-i18n-title="logout"><i class="fa-solid fa-right-from-bracket"></i></button>
     </div>
   </div>
 </nav>
@@ -164,6 +211,11 @@
                 </div>
               </div>
               <div class="card-body position-relative">
+                <div class="text-size" role="group" aria-label="Text size">
+                  <button type="button" id="btnTextSmaller" data-i18n-title="textSmaller">A<sup>−</sup></button>
+                  <span id="textScaleVal">100%</span>
+                  <button type="button" id="btnTextLarger" data-i18n-title="textLarger">A<sup>+</sup></button>
+                </div>
                 <div id="lessonText" class="lesson-text" lang="km"></div>
                 <div id="pauseOverlay" class="pause-overlay d-none">
                   <i class="fa-solid fa-circle-pause"></i>
@@ -195,8 +247,8 @@
             <div class="stat-card" style="--sc:#1565c0">
               <div class="stat-icon"><i class="fa-solid fa-gauge-high"></i></div>
               <div class="stat-body">
-                <div class="stat-label" data-i18n="speed"></div>
-                <div class="stat-value"><span id="stWpm">0</span><small data-i18n="wpm"></small></div>
+                <div class="stat-label"><span data-i18n="speed"></span> <span class="stat-unit">(<span data-i18n="wpm"></span>)</span></div>
+                <div class="stat-value"><span id="stWpm">0</span></div>
                 <div class="stat-sub"><span id="stCpm">0</span> <span data-i18n="cpm"></span></div>
               </div>
             </div>
@@ -399,5 +451,6 @@
 <script src="js/i18n.js"></script>
 <script src="js/hands.js"></script>
 <script src="js/app.js"></script>
+<script src="js/auth.js"></script>
 </body>
 </html>

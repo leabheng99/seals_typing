@@ -698,3 +698,167 @@ html[lang="en"] .footer-school small { font-family: var(--font); }
   body.sidebar-collapsed .keyboard, body.sidebar-collapsed .hands-row { max-width: 1180px; }
   body.sidebar-collapsed .mid-row { grid-template-columns: minmax(0, 1fr) 360px; }
 }
+
+/* ==========================================================
+   Readability pass — larger, higher-contrast text everywhere
+   ========================================================== */
+:root { --muted: #52627a; --lt-scale: 1; }
+
+/* Lesson text: darker, bolder, a little more space between items */
+.lesson-text {
+  font-size: calc(clamp(1.3rem, 3.3vh, 2.1rem) * var(--lt-scale));
+  color: #1e293b; font-weight: 500; word-spacing: .14em; padding-right: 6.2rem;
+}
+body.typing-en .lesson-text { word-spacing: .06em; font-weight: 500; }
+.cl.done { color: #15803d; }
+.cl.done-err { color: #dc2626; }
+.cl.in-word { background: #dbeafe; border-radius: 0; box-shadow: 0 3px 0 #93c5fd; }
+.cl.current { background: #fde047; color: #0f172a; border-radius: 6px; box-shadow: 0 3px 0 #d97706; }
+.cl.current.had-err { background: #fecaca; box-shadow: 0 3px 0 var(--bad); }
+.cl.current.error { background: var(--bad); color: #fff; box-shadow: 0 3px 0 #991b1b; }
+/* 3 lines of lesson text on taller screens */
+@media (min-width: 992px) and (min-height: 860px) {
+  .lesson-text { max-height: calc(2em * 3 + .3rem); }
+}
+
+/* A− 100% A+ text size control (top-right of the lesson text) */
+.text-size {
+  position: absolute; top: .4rem; right: .6rem; z-index: 2; display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px; border-radius: 10px; background: #fff; border: 1px solid #cfe0f5; box-shadow: 0 2px 8px rgba(11, 61, 145, .08);
+}
+.text-size button {
+  width: 30px; height: 28px; border: 0; border-radius: 7px; background: var(--primary-soft); color: var(--primary);
+  font-family: 'Inter', sans-serif; font-weight: 800; font-size: .9rem; line-height: 1; padding: 0;
+}
+.text-size button sup { font-size: .65em; top: -.5em; }
+.text-size button:hover:not(:disabled) { background: var(--primary); color: #fff; }
+.text-size button:disabled { opacity: .4; cursor: not-allowed; }
+.text-size span { min-width: 40px; text-align: center; font-size: .72rem; font-weight: 700; color: var(--primary-2); font-family: 'Inter', var(--font); }
+
+/* Typing area: bigger text */
+.typed-line { font-size: calc(clamp(1.15rem, 2.8vh, 1.65rem) * var(--lt-scale)); }
+.typed-line .t-ok { color: #1e293b; }
+
+/* Stats: easier to read labels & numbers */
+.stat-label { font-size: .8rem; color: #475569; font-weight: 600; }
+.stat-value { font-size: clamp(1.2rem, 2.9vh, 1.65rem); }
+.stat-value small { font-size: .74rem; }
+.stat-sub { font-size: .72rem; color: #52627a; }
+
+/* Keyboard: larger, darker key labels */
+.key .k-main { font-size: clamp(.95rem, 1.45vw, 1.35rem); }
+.key .k-shift { font-size: clamp(.6rem, .85vw, .8rem); color: #334155; }
+.key .k-latin { font-size: clamp(.56rem, .75vw, .72rem); color: #475569; }
+.key .k-alt { font-size: clamp(.56rem, .75vw, .72rem); }
+.key .k-label { font-size: clamp(.62rem, .9vw, .82rem); color: #1e293b; }
+
+/* Guide panel & lesson list */
+.gp-finger { font-size: .95rem; color: #1e293b; }
+.gp-finger .sub { font-size: .82rem; }
+.gp-title { font-size: .8rem; }
+.li-title { font-size: .9rem; }
+.li-preview { font-size: .78rem; color: #52627a; }
+.lesson-title { color: #0f172a; }
+.lesson-desc { font-size: .82rem; color: #52627a; }
+.duration-group button { font-size: .84rem; color: #1e293b; }
+/* Keep stat numbers on one line so the stats column never grows taller than the text area */
+.stat-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-value small { font-size: .7rem; }
+/* Speed card: unit lives in the label so the number is never cut off */
+.stat-unit { font-weight: 500; color: var(--muted); }
+.stat-value { text-overflow: clip; }
+
+/* Back to 2 lines of lesson text everywhere (keeps keyboard + hands on screen) */
+@media (min-width: 992px) and (min-height: 860px) {
+  .lesson-text { max-height: calc(2em * 2 + .3rem); }
+}
+
+/* Compact "next key" panel: character chips and key side by side */
+.guide-panel:has(.gp-chips) {
+  display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center;
+  grid-template-areas: "title title" "chips keys" "finger finger"; column-gap: .9rem; row-gap: .35rem;
+}
+.guide-panel:has(.gp-chips) .gp-title { grid-area: title; }
+.guide-panel:has(.gp-chips) .gp-chips { grid-area: chips; }
+.guide-panel:has(.gp-chips) .gp-keys { grid-area: keys; }
+.guide-panel:has(.gp-chips) .gp-finger { grid-area: finger; }
+/* Reserve room for the A− / A+ control so text never runs underneath it */
+.lesson-text { padding-right: 8rem; }
+@media (max-width: 575.98px) { .lesson-text { padding-right: .3rem; padding-top: 2.4rem; } }
+
+/* ==========================================================
+   Login screen — compact "sign in" card with the wide school logo
+   ========================================================== */
+html:not(.authed) .app-nav, html:not(.authed) .app-main, html:not(.authed) .app-footer { display: none !important; }
+html.authed .login-screen { display: none; }
+
+.login-screen {
+  position: fixed; inset: 0; z-index: 2000; overflow-y: auto;
+  display: flex; align-items: safe center; justify-content: center; padding: 3.5rem 1rem 2rem;
+  background:
+    radial-gradient(700px 420px at 0% 0%, rgba(21, 101, 192, .14), transparent 60%),
+    radial-gradient(600px 380px at 100% 100%, rgba(215, 25, 32, .08), transparent 60%),
+    #e9edf3;
+}
+.login-lang {
+  position: absolute; top: 1rem; right: 1rem; display: inline-flex; align-items: center; gap: .4rem; border: 1px solid #d4dbe5;
+  background: #fff; color: var(--primary); font-weight: 600; font-size: .85rem; border-radius: 8px; padding: .35rem .75rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+}
+.login-lang:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+.login-card {
+  width: 100%; max-width: 430px; background: #fff; border-radius: 6px; overflow: hidden;
+  border-top: 4px solid var(--primary);
+  box-shadow: 0 0 1px rgba(0, 0, 0, .125), 0 4px 14px rgba(0, 0, 0, .12);
+}
+.login-card.shake { animation: shake .35s; }
+.login-head { padding: 1.1rem 1.25rem; border-bottom: 1px solid #e5e7eb; text-align: center; }
+.login-head img { width: 100%; max-width: 380px; height: auto; display: block; margin: 0 auto; }
+
+.login-body { padding: 1.4rem 1.6rem 1.25rem; }
+.login-msg { text-align: center; color: #343a40; font-size: 1rem; margin: 0 0 1.2rem; }
+.login-msg strong { color: var(--primary-2); }
+
+.login-body .input-group { margin-bottom: 1rem; }
+.login-body .input-group .form-control {
+  height: 46px; font-size: 1.02rem; border-color: #ced4da; border-radius: 4px 0 0 4px; box-shadow: none;
+}
+.login-body .input-group .form-control:focus { border-color: #80bdff; box-shadow: none; }
+.login-body .input-group .input-group-text {
+  width: 48px; justify-content: center; background: #e9ecef; border-color: #ced4da; color: #495057; font-size: 1.05rem;
+}
+.login-body .input-group > :last-child { border-radius: 0 4px 4px 0; }
+.login-body .input-group .login-eye {
+  width: 44px; display: grid; place-items: center; border: 1px solid #ced4da; border-left: 0; border-right: 0;
+  background: #fff; color: #6c757d; padding: 0;
+}
+.login-body .input-group .login-eye:hover { color: var(--primary); }
+.login-body .input-group:focus-within .input-group-text, .login-body .input-group:focus-within .login-eye { border-color: #80bdff; }
+
+.login-remember { margin: -.2rem 0 1rem; }
+.login-remember .form-check-label { font-size: .92rem; color: #495057; }
+.login-error {
+  display: flex; align-items: flex-start; gap: .5rem; padding: .6rem .75rem; border-radius: 4px; margin-bottom: 1rem;
+  background: #f8d7da; border: 1px solid #f5c2c7; color: #842029; font-size: .88rem;
+}
+.login-error.info { background: #cff4fc; border-color: #b6effb; color: #055160; }
+.login-error i { margin-top: .2rem; }
+
+.login-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.login-forgot { color: #007bff; text-decoration: none; font-size: .98rem; }
+.login-forgot:hover { text-decoration: underline; color: #0056b3; }
+.login-submit {
+  min-width: 120px; height: 46px; font-size: 1.08rem; border-radius: 4px; font-weight: 500;
+  --bs-btn-bg: #007bff; --bs-btn-border-color: #007bff; --bs-btn-hover-bg: #0069d9; --bs-btn-hover-border-color: #0062cc;
+  --bs-btn-active-bg: #0062cc; --bs-btn-active-border-color: #005cbf; --bs-btn-disabled-bg: #007bff; --bs-btn-disabled-border-color: #007bff;
+}
+.login-sep { border: 0; border-top: 1px solid #e5e7eb; margin: 1.4rem 0 1rem; opacity: 1; }
+.login-copy { text-align: center; color: #343a40; font-size: .95rem; line-height: 1.6; }
+.login-copy strong { color: #212529; }
+.login-copy .brand-link { color: #007bff; font-weight: 700; }
+
+@media (max-width: 480px) {
+  .login-body { padding: 1.2rem 1.1rem 1.1rem; }
+  .login-head { padding: .9rem 1rem; }
+}

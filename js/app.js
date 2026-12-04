@@ -14,7 +14,7 @@
   };
 
   const settings = Object.assign(
-    { lang: 'km', builtin: false, stopOnError: false, sound: false, showKeyboard: true, showHands: true, repeat: false, duration: 180, student: '', lastLesson: 'b1' },
+    { lang: 'km', textScale: 1, builtin: false, stopOnError: false, sound: false, showKeyboard: true, showHands: true, repeat: false, duration: 180, student: '', lastLesson: 'b1' },
     store.get('ktt_settings', {})
   );
   const saveSettings = () => store.set('ktt_settings', settings);
@@ -170,8 +170,29 @@
     S.clusters = [];
     S.charCluster = [];
     box.appendChild(makeClusterSpans(segmentKhmer(S.text)));
+    S.word = [-1, -1];
     S.clusters.forEach((_, ci) => paintCluster(ci));
+    updateWord();
     box.scrollTop = 0;
+  }
+
+  /* Highlight the whole word being typed (clusters between spaces) so it is easy to follow.
+     Long Khmer phrases without spaces are skipped so the highlight never covers a whole sentence. */
+  function wordRangeAt(pos) {
+    const ci = S.charCluster[pos];
+    if (ci == null || S.clusters[ci].space) return [-1, -1];
+    let a = ci, b = ci;
+    while (a > 0 && !S.clusters[a - 1].space) a--;
+    while (b < S.clusters.length - 1 && !S.clusters[b + 1].space) b++;
+    return b - a <= 14 ? [a, b] : [-1, -1];
+  }
+  function updateWord() {
+    const old = S.word || [-1, -1];
+    const nw = S.pos >= S.text.length ? [-1, -1] : wordRangeAt(S.pos);
+    if (nw[0] === old[0] && nw[1] === old[1]) return;
+    S.word = nw;
+    for (let i = old[0]; i >= 0 && i <= old[1]; i++) paintCluster(i);
+    for (let i = nw[0]; i >= 0 && i <= nw[1]; i++) paintCluster(i);
   }
 
   function appendRepeat() {
@@ -195,10 +216,12 @@
       if (S.currentErr || wrong) cls += ' error';
       else if (S.clusterErr.has(ci)) cls += ' had-err';
     }
+    if (S.word && ci >= S.word[0] && ci <= S.word[1]) cls += ' in-word';
     c.el.className = cls;
   }
 
   function scrollCurrent() {
+    updateWord();
     const c = S.clusters[S.charCluster[S.pos]];
     if (!c) return;
     const box = $('#lessonText');
@@ -887,6 +910,7 @@
     $('#footerLessonCount').textContent = num(ALL_LESSONS.length);
     builtFor = typingLang();
     applyTypingLang();
+    if ($('#textScaleVal')) $('#textScaleVal').textContent = num(Math.round((settings.textScale || 1) * 100)) + '%';
     scheduleFit();
   }
 
@@ -918,6 +942,8 @@
   let fitRaf = 0;
   const scheduleFit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitHands); };
   window.addEventListener('resize', scheduleFit);
+  // Re-fit when the text/stats row changes height (text size, long words, wrapping).
+  if ('ResizeObserver' in window) new ResizeObserver(scheduleFit).observe(document.querySelector('.mid-row'));
 
   /* ---------------- Lesson list: hide / show ----------------
      Desktop: collapse the column (remembered). Tablet/phone: open the slide-in panel. */
@@ -937,6 +963,26 @@
     settings.sidebarCollapsed = !settings.sidebarCollapsed;
     saveSettings();
     applySidebar();
+  }
+
+  /* ---------------- Lesson text size (A− / A+) ---------------- */
+  const TEXT_SCALES = [0.85, 1, 1.15, 1.3, 1.5];
+  function applyTextScale() {
+    let i = TEXT_SCALES.indexOf(settings.textScale);
+    if (i < 0) { i = 1; settings.textScale = 1; }
+    document.documentElement.style.setProperty('--lt-scale', settings.textScale);
+    $('#btnTextSmaller').disabled = i === 0;
+    $('#btnTextLarger').disabled = i === TEXT_SCALES.length - 1;
+    $('#textScaleVal').textContent = num(Math.round(settings.textScale * 100)) + '%';
+    scheduleFit();
+    setTimeout(scrollCurrent, 30);
+  }
+  function stepTextScale(d) {
+    const i = Math.max(0, TEXT_SCALES.indexOf(settings.textScale));
+    settings.textScale = TEXT_SCALES[Math.min(TEXT_SCALES.length - 1, Math.max(0, i + d))];
+    saveSettings();
+    applyTextScale();
+    focusInput();
   }
 
   /* ---------------- Typing language (Khmer / English) ---------------- */
@@ -1039,6 +1085,7 @@
   $('#typeArea').addEventListener('mousedown', e => { if (e.target !== cap) { e.preventDefault(); focusInput(); } });
 
   document.addEventListener('keydown', e => {
+    if (!document.documentElement.classList.contains('authed')) return; // login screen is showing
     if (currentView !== 'practice') return;
     if (document.querySelector('.modal.show')) return;
     const tgt = e.target;
@@ -1088,6 +1135,8 @@
      ================================================================ */
   $('#btnFullscreen').addEventListener('click', toggleFullscreen);
   $('#btnSidebar').addEventListener('click', toggleSidebar);
+  $('#btnTextSmaller').addEventListener('click', () => stepTextScale(-1));
+  $('#btnTextLarger').addEventListener('click', () => stepTextScale(1));
   $('#btnSidebarClose').addEventListener('click', toggleSidebar);
   window.addEventListener('resize', () => $('#btnSidebar').classList.toggle('active', !!settings.sidebarCollapsed && window.innerWidth >= 992));
   $$('.typing-switch button').forEach(b => b.addEventListener('click', () => setTypingLang(b.dataset.tl)));
@@ -1125,12 +1174,16 @@
   $('#filterStudent').addEventListener('change', renderProgress);
   $('#btnExport').addEventListener('click', exportCsv);
   $('#btnClear').addEventListener('click', clearHistory);
+  // Login / logout (see auth.js)
+  document.addEventListener('ktt:logout', () => { if (S.status === 'running') pauseTest(); });
+  document.addEventListener('ktt:login', () => { scheduleFit(); setTimeout(() => { scrollCurrent(); if (currentView === 'practice') focusInput(); }, 80); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.status === 'running') pauseTest(); });
 
   /* ---------------- Init ---------------- */
   buildHands();
   bindSettings();
   applySidebar();
+  applyTextScale();
   applyVisibility();
   if (!settings.lastLessons) settings.lastLessons = { km: settings.lastLesson || 'b1', en: 'e-b1' };
   S.lesson = lessonOf(settings.lastLessons[typingLang()]) || lessonsFor()[0];
