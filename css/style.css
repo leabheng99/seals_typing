@@ -1013,3 +1013,25 @@ html.authed .login-screen { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .al-ring, .al-logo img, .al-dots span { animation: none; }
 }
+
+/* Lesson list: show the full lesson name (up to 2 lines) instead of cutting it off */
+.lesson-item { align-items: flex-start; padding: .5rem .55rem; }
+.lesson-item .li-num, .lesson-item .li-stars { margin-top: .1rem; }
+.li-title {
+  white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-height: 1.45; text-overflow: clip;
+}
+/* Sign-out label only on very wide screens (keeps the header on one line) */
+.btn-logout .logout-label { display: none; }
+@media (min-width: 1700px) { .btn-logout .logout-label { display: inline; } }
+/* Keep the header on one line in both languages */
+@media (max-width: 1699.98px) { .typing-switch .ts-label { display: none !important; } }
+@media (max-width: 1599.98px) {
+  #btnFullscreen #fsLabel { display: none !important; }
+  #btnFullscreen { width: 38px; padding: 0; justify-content: center; }
+}
+@media (min-width: 992px) and (max-width: 1299.98px) {
+  .typing-switch button > span:not(.ts-glyph) { display: none !important; }
+  .typing-switch button { padding: 0 .45rem; }
+  .student-box { width: 150px; }
+}
